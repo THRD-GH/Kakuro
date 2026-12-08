@@ -1,5 +1,6 @@
 import { ALL, bit, digitsOf } from '../core/bits.ts';
-import { combosFor, dealableCombos } from '../core/combos.ts';
+import { combosFor, dealableCombos, reach } from '../core/combos.ts';
+import type { Reach } from '../core/combos.ts';
 import type { Run } from '../core/types.ts';
 import type { Game } from '../game/state.ts';
 import { clear, el } from './dom.ts';
@@ -105,11 +106,13 @@ export class CombosBar {
 
     const row = el('div', { class: `combos-row ${run.dir}` }, head);
 
+    // Full: it adds up, or it says which way it does not.
     if (open.length === 0) {
+      const note = gapNote(reach(left, 0));
       row.append(
         el('span', {
-          class: left === 0 ? 'combos-note done' : 'combos-note wrong',
-          text: left === 0 ? 'complete' : `over by ${Math.abs(left)}`,
+          class: note === null ? 'combos-note done' : 'combos-note wrong',
+          text: note ?? 'complete',
         }),
       );
       return row;
@@ -129,7 +132,18 @@ export class CombosBar {
      */
     const options = dealableCombos(left, masks, 0);
     if (options.length === 0) {
-      row.append(el('span', { class: 'combos-note wrong', text: 'nothing fits' }));
+      /*
+       * Say why, when the arithmetic is the why. The empty cells hold
+       * different digits, so there is a least and a most they can come to, and
+       * outside those the clue is out of reach however they are dealt — which
+       * is worth naming, and naming with a direction: a run three past its
+       * clue and one three short of it are undone by opposite moves.
+       *
+       * Inside those bounds the sums work and it is the board that will not
+       * take them, a digit blocked by a crossing run or by a mark the player
+       * has made, and there is nothing shorter to say than that nothing fits.
+       */
+      row.append(el('span', { class: 'combos-note wrong', text: gapNote(reach(left, open.length)) ?? 'nothing fits' }));
       return row;
     }
 
@@ -248,6 +262,13 @@ export class CombosBar {
     );
     return row;
   }
+}
+
+/** What the strip says about a run that cannot come to its clue, if it cannot. */
+function gapNote(gap: Reach): string | null {
+  if (gap.kind === 'over') return `over by ${gap.by}`;
+  if (gap.kind === 'under') return `under by ${gap.by}`;
+  return null;
 }
 
 export interface RunState {

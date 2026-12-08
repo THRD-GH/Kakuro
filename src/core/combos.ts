@@ -41,6 +41,32 @@ export const minSum = (size: number): number => (size * (size + 1)) / 2;
 /** Largest total reachable with `size` distinct digits: 9+8+...  */
 export const maxSum = (size: number): number => (size * (19 - size)) / 2;
 
+/** How a run stands against its clue: still reachable, or past it, or short. */
+export type Reach = { kind: 'open' } | { kind: 'over'; by: number } | { kind: 'under'; by: number };
+
+/**
+ * Which way a run has gone wrong, and by how much.
+ *
+ * `left` is what the cells still empty have to come to and `open` is how many
+ * of them there are, each holding a different digit — so the least they can
+ * make is `minSum(open)` and the most is `maxSum(open)`. Below the first the
+ * run must overshoot its clue whatever is dealt into it; above the second it
+ * can never reach it. Between them the arithmetic is still open, and if
+ * nothing is on offer there it is the board refusing the digits rather than
+ * the sum.
+ *
+ * A full run is the same question with both bounds at nought, which is the
+ * case that was wrong: the strip took the size of the gap and called it `over
+ * by 2` whether the run was two past its clue or two short of it.
+ */
+export function reach(left: number, open: number): Reach {
+  const over = minSum(open) - left;
+  if (over > 0) return { kind: 'over', by: over };
+  const under = left - maxSum(open);
+  if (under > 0) return { kind: 'under', by: under };
+  return { kind: 'open' };
+}
+
 /** Digit-set masks of `size` distinct digits summing to `sum`. Never null. */
 export function combosFor(size: number, sum: number): number[] {
   if (size < 1 || size > 9 || sum < 1 || sum > 45) return EMPTY;

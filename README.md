@@ -248,6 +248,19 @@ moment it was saying most. It cuts the other way as well, and that is the point:
 marks that cannot be right leave the run with *nothing that fits*, which is
 worth being told before the rest of the grid is built on them.
 
+**Over or under, not just wrong.** When a run can no longer come to its clue
+the strip says which way it has gone: `over by 3` when what is written has
+passed it, `under by 3` when what is left cannot reach it. The empty cells
+hold different digits, so there is a least and a most they can come to —
+`1+2+3` and `9+8+7` for three of them — and outside those the clue is out of
+reach however the digits are dealt. Inside them the sums still work, so a run
+with nothing on offer is one the *board* will not take, and that is the case
+that still reads `nothing fits`. A full run is the same arithmetic with both
+bounds at nought, and it used to read `over by 2` whether it was two past its
+clue or two short of it, because the only thing the strip did with the gap was
+take its size: two opposite mistakes, one message, and the wrong direction to
+go looking in half the time.
+
 **Marks** pencils in what is *possible* in every cell at once — and possible
 is where it stops. A digit is offered when nothing in the rules has ruled it
 out: it is not already written in either run through the cell, and it appears

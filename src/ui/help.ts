@@ -39,6 +39,7 @@ export function openHelp(): void {
       'So a 23 across with a 6 already in it shows the ways to make 17 in the cells that are left. Table hides it if you would rather do it in your head.',
       'On a phone it floats over the board. Drag it by a clue badge to park it at the top or the bottom, and it takes itself out of the way as you play: down in the bottom third of the grid it goes to the top, up in the top third it comes back down, and in between it stays where you put it.',
       'Tap a combination to pencil it into the run. Hold one to rule it out, and it is crossed off until you hold it again — or until a digit in that run changes, since a rule-out is about the cells as they stand.',
+      'A run that can no longer come to its clue says which way it has gone — over by 3, or under by 3 — counting the least and the most the empty cells could still hold. A full run that adds up says complete, and a run whose sums still work but whose digits the board will not take says nothing fits.',
     ]),
     section('Check and hint', [
       'Check marks digits that disagree with the unique answer. It is counted against the puzzle, so it is held rather than tapped by default. Instant check is different: it only flags a digit that already repeats in a run or overshoots a clue, and never consults the answer.',

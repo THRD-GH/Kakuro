@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { bit, digitsOf, popcount } from '../src/core/bits.ts';
-import { dealableCombos } from '../src/core/combos.ts';
+import { dealableCombos, reach } from '../src/core/combos.ts';
 import { generatePuzzle } from '../src/core/generator.ts';
 import { Game } from '../src/game/state.ts';
 import { combosFor } from '../src/core/combos.ts';
@@ -52,6 +52,55 @@ test('marks that leave a cell nothing leave the run nothing', () => {
 
   game.pencilInto([open[0]], bit(impossible));
   assert.equal(offered(game, run).length, 0);
+
+  // And nothing fits because the board will not take the digits, not because
+  // the clue is out of reach: there is no direction to name, so the strip says
+  // exactly that rather than guessing at over or under.
+  const after = runState(game, run);
+  assert.deepEqual(reach(after.left, after.open.length), { kind: 'open' });
+});
+
+/*
+ * Which way a run is wrong. The strip used to take the size of the gap and
+ * call it `over by 2` either way, so a run two short of its clue and one two
+ * past it read the same and sent the player looking in the wrong direction.
+ */
+test('a full run says which way it is wrong, not only by how much', () => {
+  assert.deepEqual(reach(0, 0), { kind: 'open' });
+  assert.deepEqual(reach(-5, 0), { kind: 'over', by: 5 });
+  assert.deepEqual(reach(5, 0), { kind: 'under', by: 5 });
+});
+
+test('the empty cells carry the least and the most they can hold', () => {
+  // Three of them hold three different digits: 1+2+3 at the least, 9+8+7 at
+  // the most, and anything between is still the board's business.
+  assert.deepEqual(reach(6, 3), { kind: 'open' });
+  assert.deepEqual(reach(24, 3), { kind: 'open' });
+  assert.deepEqual(reach(5, 3), { kind: 'over', by: 1 });
+  assert.deepEqual(reach(25, 3), { kind: 'under', by: 1 });
+  // Past the clue with a cell still to fill: whatever goes in only adds to it.
+  assert.deepEqual(reach(-2, 1), { kind: 'over', by: 3 });
+});
+
+test('a full run short of its clue reads under, and past it reads over', () => {
+  const run = runOfLength(2);
+  if (!run) return;
+  const [first, second] = run.cells;
+  const beside = puzzle.solution[first];
+  const right = puzzle.solution[second];
+
+  for (const wrong of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+    if (wrong === right || wrong === beside) continue;
+    const game = newGame();
+    game.write(first, beside, false);
+    game.write(second, wrong, false);
+    const { left, open } = runState(game, run);
+    assert.equal(open.length, 0, 'the run is full');
+    assert.deepEqual(
+      reach(left, open.length),
+      wrong > right ? { kind: 'over', by: wrong - right } : { kind: 'under', by: right - wrong },
+    );
+  }
 });
 
 test('a run counts its gaps, not its empty cells', () => {

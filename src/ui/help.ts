@@ -32,7 +32,7 @@ export function openHelp(): void {
       'The tools beside the digits are drawn. Along the top: a table for the combinations, a pencil for Marks and a tick for Check. Through the middle: zoom, a bulb for Hint, and pause. Along the bottom: undo, redo and the rub-out key for Clear.',
       'Pause stops the clock and takes the puzzle off the screen with it: the board, the table and any hint on it. The keys do nothing until you start again. A stopped clock is for answering the door, not for studying the grid.',
       'The moon at the end of the bar swaps between day and night without leaving the puzzle. Settings has the third theme, high contrast, and the moon swaps against that one instead once it has been chosen.',
-      'Keyboard: arrows move, 1 to 9 toggle, Shift and a digit, or a quick double press of it, forces, Delete or Backspace clears, M fills the marks, Z undoes, Y redoes, F puts on the fireworks. When Check or Hint is set to need a hold, the keyboard uses Shift with C or H. Clear and Marks are never guarded on a keyboard, where a key press is deliberate and either one undoes anyway.',
+      'Keyboard: arrows move, 1 to 9 toggle, Shift and a digit, or a quick double press of it, forces, Delete or Backspace clears, M fills the marks, Z undoes and Y redoes. When Check or Hint is set to need a hold, the keyboard uses Shift with C or H. Clear and Marks are never guarded on a keyboard, where a key press is deliberate and either one undoes anyway.',
     ]),
     section('The table', [
       'The strip under the board lists every combination that still fits the two clues through the cell you are on. The digits already written in are taken out of both the total and the alphabet.',

@@ -66,7 +66,7 @@ why there is no Notes mode.
 | Hold Marks | Pencil in what is possible in every cell — no further |
 
 Keyboard: arrows move, `1`–`9` toggle, `Shift`+digit or a quick double press forces, `Delete` or
-`Backspace` clears, `M` fills the marks, `Z` undoes, `Y` redoes, `F` puts on the fireworks. When Check or
+`Backspace` clears, `M` fills the marks, `Z` undoes and `Y` redoes. When Check or
 Hint is set to need a hold, the matching keys are `Shift+C` and `Shift+H`.
 
 Clear and Marks have no keyboard guard, whatever their buttons are set to. The
@@ -329,19 +329,19 @@ dojo is left out. Every rocket climbs at 30° or more from the horizontal, in a
 direction dealt afresh for each show. Bursts used to be placed first and the
 rockets aimed at them, and on a wide screen the ones beside a centred panel had
 rockets flying out almost flat to reach them; now the direction comes first, and
-a test holds every rocket to the angle. Settings can turn the show off, and it
-never plays when
-the device asks for reduced motion: the stylesheet stills CSS animation for
-that, but a canvas is drawn by script and has to check for itself. Reopening a
-puzzle that was already finished shows the panel without it, and leaving for
-the next puzzle stops a show that is still going.
+a test holds every rocket to the angle. It never plays when the device asks for
+reduced motion: the stylesheet stills CSS animation for that, but a canvas is
+drawn by script and has to check for itself. Reopening a puzzle that was
+already finished shows the panel without it, and leaving for the next puzzle
+stops a show that is still going.
 
-To see it without solving anything, Show me, beside the switch under Settings >
-Display and standing in for a line of small print there, plays the show on a panel of its own, standing in for the Solved panel
-so the layout is the one a solve gets, with Again to run it once more.
-`F` on a keyboard does the same from the menu or a puzzle. It plays whether or
-not the switch is on, since seeing it is how to decide; on a device that asks
-for reduced motion the panel says why there is nothing to see.
+There is no switch for it. The show is short, it goes on behind the panel
+rather than over it, and a device that asks for less motion gets none, so
+there is nothing for a player to be protected from; all four DanDoku games
+play it on every solve. The switch, and a Show me beside it that played the
+show on a panel of its own, were there to look at it while it was being
+written, as was `F` on a keyboard. A backup made while they existed still
+imports: the setting it carries is read and ignored.
 
 The show is `src/kit/fireworks.ts`, shared with the other DanDoku games: no
 imports, no stylesheet, the dojo's colours from the house tokens every one of
@@ -483,11 +483,10 @@ all. Switches that are one idea between them now share a row of buttons rather
 than taking a row each: **Needs a hold** carries Clear, Check, Hint, Undo and
 Marks, **Highlight** carries Runs and Same digit, and any number of either can
 be on at once, which is why they say `aria-pressed` for themselves instead of
-pretending to be a choice. Fireworks keeps its switch and **Show me** in one
-row. The small print under each name is one short line where the name leaves
-something to say, and nothing at all where it does not: Background, the pool
-and the tools that take a hold keep a line, Theme, Keypad side and Highlight
-have none, and Fireworks when solved has Show me instead. The screen is read
+pretending to be a choice. The small print under each name is one short line
+where the name leaves something to say, and nothing at all where it does not:
+Background, the pool and the tools that take a hold keep a line, Theme,
+Keypad side and Highlight have none. The screen is read
 with a puzzle waiting behind it, and what a hold is, or which key does what,
 is in How to play, which has room to explain. The moon on the bar comes back
 to whichever dark theme was last in use, which is what the other three games

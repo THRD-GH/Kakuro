@@ -939,7 +939,7 @@ export class PlayScreen {
 
     // The show stands on the Solved panel: the dojo on its top edge, the
     // fireworks above it.
-    if (celebrate && this.app.settings.fireworks) this.stopFireworks = fireworks({ above: shown.querySelector('.panel') });
+    if (celebrate) this.stopFireworks = fireworks({ above: shown.querySelector('.panel') });
   }
 
   private openGameMenu(): void {

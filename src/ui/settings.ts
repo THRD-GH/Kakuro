@@ -3,7 +3,6 @@ import { POOL_SIZES, exportBackup, importBackup, saveSettings } from '../game/st
 import { checkForUpdate, whenUpdateLands } from '../kit/updates.ts';
 import type { AppContext } from './app-context.ts';
 import { BACKGROUNDS, customPhoto, forgetPhoto, keepPhoto } from './backgrounds.ts';
-import { previewFireworks } from './celebration.ts';
 import { buildStamp, clear, el, many } from '../kit/dom.ts';
 import { confirmPanel, openOverlay, toast } from './overlay.ts';
 
@@ -15,14 +14,13 @@ type BooleanSetting = {
 interface Toggle {
   key: BooleanSetting;
   title: string;
-  /** Left out where the name says it: Fireworks when solved has its own show. */
-  detail?: string;
+  detail: string;
 }
 
 /*
- * A short line where the name leaves something to say, and none where it does
- * not: the screen is read while a puzzle waits behind it. What a hold is, and
- * which keys do what, is in How to play, which has room to explain.
+ * One short line under each name, since the screen is read while a puzzle
+ * waits behind it. What a hold is, and which keys do what, is in How to play,
+ * which has room to explain.
  */
 const TOGGLES: Toggle[] = [
   { key: 'allowSingleMark', title: 'Allow single pencil marks', detail: 'A single digit you tap in stays a pencil mark.' },
@@ -35,7 +33,6 @@ const TOGGLES: Toggle[] = [
   { key: 'showCombos', title: 'Leave the table up', detail: 'The combination table stays open as you move about.' },
   { key: 'showTimer', title: 'Show the timer', detail: 'The clock keeps running either way.' },
   { key: 'keepAwake', title: 'Keep the screen awake', detail: 'While a puzzle is open.' },
-  { key: 'fireworks', title: 'Fireworks when solved' },
 ];
 
 /** The guarded tools, in the order they sit on the bar. */
@@ -217,9 +214,6 @@ function backgroundPicker(app: AppContext): HTMLElement {
   );
 }
 
-/** Nothing at all where a setting has no line, rather than an empty one. */
-const detailOf = (toggle: Toggle): HTMLElement | null => (toggle.detail ? el('small', { text: toggle.detail }) : null);
-
 /** A labelled row whose control sits underneath rather than beside it. */
 const stacked = (title: string, detail: string | null, control: HTMLElement): HTMLElement =>
   el(
@@ -279,7 +273,7 @@ export function openSettings(app: AppContext): void {
     const row = el(
       'button',
       { class: 'setting', type: 'button', role: 'switch' },
-      el('span', { class: 'label' }, toggle.title, detailOf(toggle)),
+      el('span', { class: 'label' }, toggle.title, el('small', { text: toggle.detail })),
       knob,
     );
     const paint = (): void => {
@@ -296,37 +290,6 @@ export function openSettings(app: AppContext): void {
     });
     paint();
     return row;
-  };
-
-  /*
-   * Fireworks keeps its switch and the show itself in one row, since whether
-   * to leave them on is a question best answered by watching them. This row
-   * is not itself the button, as the plain switches are, or the two buttons
-   * would be nested one inside the other.
-   */
-  const fireworksRow = (): HTMLElement => {
-    const toggle = TOGGLES.find((t) => t.key === 'fireworks');
-    if (!toggle) throw new Error('no such setting: fireworks');
-    const preview = el('button', { class: 'beside', type: 'button', text: 'Show me' });
-    preview.addEventListener('click', () => previewFireworks());
-    const knob = el('button', { class: 'switch', type: 'button', role: 'switch', 'aria-label': toggle.title });
-    const paint = (): void => {
-      knob.classList.toggle('on', app.settings.fireworks);
-      knob.setAttribute('aria-checked', String(app.settings.fireworks));
-    };
-    knob.addEventListener('click', () => {
-      app.settings.fireworks = !app.settings.fireworks;
-      saveSettings(app.settings);
-      paint();
-    });
-    paint();
-    return el(
-      'div',
-      { class: 'setting' },
-      el('span', { class: 'label' }, toggle.title, detailOf(toggle)),
-      preview,
-      knob,
-    );
   };
 
   const holdRow = stacked(
@@ -426,14 +389,7 @@ export function openSettings(app: AppContext): void {
   );
 
   const gameRows = [poolRow, ...rows(['allowSingleMark', 'autoRemoveMarks', 'instantCheck']), holdRow, dataRow, updateRow];
-  const displayRows = [
-    themeRow,
-    backgroundRow,
-    keypadRow,
-    highlightRow,
-    ...rows(['showCombos', 'showTimer', 'keepAwake']),
-    fireworksRow(),
-  ];
+  const displayRows = [themeRow, backgroundRow, keypadRow, highlightRow, ...rows(['showCombos', 'showTimer', 'keepAwake'])];
 
   let section: 'game' | 'display' = 'game';
   const list = el('div', { class: 'settings-rows' });

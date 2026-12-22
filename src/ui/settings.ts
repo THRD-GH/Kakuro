@@ -1,10 +1,12 @@
 import type { KeypadSide, Settings, Theme } from '../game/storage.ts';
 import { POOL_SIZES, exportBackup, importBackup, saveSettings } from '../game/storage.ts';
+import type { Copy } from '../game/transfer.ts';
+import { linkFor, otherCopies, packGames, receptionAt } from '../game/transfer.ts';
 import { checkForUpdate, whenUpdateLands } from '../game/pwa.ts';
 import type { AppContext } from './app-context.ts';
 import { BACKGROUNDS, customPhoto, forgetPhoto, keepPhoto } from './backgrounds.ts';
 import { previewFireworks } from './celebration.ts';
-import { buildStamp, clear, el } from './dom.ts';
+import { buildStamp, clear, el, many } from './dom.ts';
 import { confirmPanel, openOverlay, toast } from './overlay.ts';
 
 /** Only the on/off settings are switches. */
@@ -344,7 +346,7 @@ export function openSettings(app: AppContext): void {
         toast(
           restored.settingsOnly
             ? 'Settings restored. That backup is from an older set of puzzles, so its history and games were left out.'
-            : `Restored ${restored.history} puzzles and ${restored.saves} games.`,
+            : `Restored ${many(restored.history, 'puzzle')} and ${many(restored.saves, 'game')}.`,
         );
       })
       .catch((err: unknown) => toast(err instanceof Error ? err.message : 'Could not read that file.'));
@@ -359,6 +361,80 @@ export function openSettings(app: AppContext): void {
       () => file.click(),
     ),
   );
+
+  /*
+   * Moving house. What a browser keeps it keeps per address, so the games on
+   * one copy of Kakuro cannot be seen by the other and a move leaves them
+   * behind. The file above would do it, at the cost of a download, a file
+   * picker and two trips through Settings on a phone; this carries them in
+   * the link instead. Packed once, when the panel opens, so that the tap that
+   * follows is a plain navigation with nothing to wait for.
+   */
+  const elsewhere = otherCopies(window.location.href);
+  let packed: string | null = null;
+  let packTrouble: string | null = null;
+  if (elsewhere.length > 0) {
+    void packGames().then(
+      (text) => {
+        packed = text;
+      },
+      (error: unknown) => {
+        packTrouble = error instanceof Error ? error.message : 'Your games could not be put into a link.';
+      },
+    );
+  }
+
+  const withLink = (copy: Copy, go: (link: string) => void): void => {
+    if (packTrouble !== null) return toast(packTrouble);
+    if (packed === null) return toast('Still gathering your games. Try that again in a moment.');
+    try {
+      go(linkFor(copy, packed));
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'That link could not be made.');
+    }
+  };
+
+  const moveButtons = elsewhere.flatMap((copy) => {
+    const go = el('button', { type: 'button', text: `Open ${copy.name}` });
+    go.addEventListener('click', () =>
+      withLink(copy, (link) => {
+        void receptionAt(copy).then((reception) => {
+          if (reception === 'ready') return window.location.assign(link);
+          toast(
+            reception === 'missing'
+              ? `${copy.name} is not serving Kakuro yet, so your games have stayed here.`
+              : `${copy.name} could not be reached, so your games have stayed here.`,
+          );
+        });
+      }),
+    );
+
+    const copyIt = el('button', {
+      type: 'button',
+      text: elsewhere.length > 1 ? `Copy ${copy.name} link` : 'Copy link',
+    });
+    copyIt.addEventListener('click', () =>
+      withLink(copy, (link) => {
+        void navigator.clipboard?.writeText(link).then(
+          () => toast('Link copied. Opening it anywhere brings your games with it.'),
+          () => toast('The link could not be copied.'),
+        );
+      }),
+    );
+    return [go, copyIt];
+  });
+
+  const moveRow =
+    moveButtons.length === 0
+      ? null
+      : stacked(
+          'Move your games',
+          `Kakuro is served from more than one address, and a browser keeps your games under the one you played them at. ` +
+            `This carries your history, settings and unfinished games over to ${elsewhere.map((copy) => copy.name).join(' or ')} ` +
+            'inside the link itself, so there is no file to find. What rides after the # is never sent to a server, and the ' +
+            'background photo stays on this device.',
+          el('div', { class: 'tabs wrapped' }, ...moveButtons),
+        );
 
   const dataRow = stacked(
     'Your data',
@@ -379,6 +455,7 @@ export function openSettings(app: AppContext): void {
     poolRow,
     ...rows(['allowSingleMark', 'autoRemoveMarks', 'instantCheck', 'checkNeedsHold', 'hintNeedsHold', 'marksNeedsHold', 'clearNeedsHold', 'undoNeedsHold']),
     dataRow,
+    ...(moveRow ? [moveRow] : []),
     updateRow,
   ];
   const displayRows = [

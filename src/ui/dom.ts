@@ -21,6 +21,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** "1 puzzle", "3 puzzles": a count that reads like English. */
+export function many(n: number, one: string, more = `${one}s`): string {
+  return `${n} ${n === 1 ? one : more}`;
+}
+
 export function clear(node: HTMLElement): void {
   while (node.firstChild) node.removeChild(node.firstChild);
 }

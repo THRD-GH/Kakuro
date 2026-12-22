@@ -406,6 +406,27 @@ generator brings back its settings only, because its history and games name
 grids that no longer exist. The background photo stays on the device it was
 chosen on.
 
+Under it, **Move your games** is for the day the game moves house. What a
+browser keeps, it keeps per address, so the history on `thrd-gh.github.io` is
+not the history on `dandoku.com` and no page at either can read the other's: a
+move would otherwise mean starting again, or a download, a file picker and two
+trips through Settings on a phone. Instead everything Export writes is squeezed
+and written into the link itself, after the `#`, which a browser never puts in
+a request. The copy at the other address reads it as it starts, empties the
+link so that a refresh cannot bring the same games in twice, and takes them in:
+straight away on a device with nothing on it, and after asking on one with
+games of its own, since what arrives replaces what is there. A link pasted into
+a tab already at that address changes only the fragment, which is no fresh
+start, so that is watched for too. A full device packs to a few thousand
+characters; the day one does not, it says so and sends you to the file.
+
+The other address is asked whether it is serving before anything moves, since
+being right about an address is not the same as the game being at it: both
+copies answer a cross-origin request, so a tap that would have landed on
+somebody's 404 with a pocketful of games says what happened and leaves you
+where you are. Copying a link does not ask, a link being a thing you keep
+until the other end is ready.
+
 **Puzzles per belt**, first under Game, sets how many numbered grids each board
 and belt offers: 500, 1,000, 2,500 or 5,000, as killer-sudoku offers. Every grid
 is generated from its number, so a bigger pool is more puzzles rather than

@@ -3,9 +3,11 @@ import type { Level, PuzzleId, Size } from './core/types.ts';
 import { displayPuzzleId } from './core/types.ts';
 import { getPuzzle, prefetch } from './game/generate.ts';
 import { registerServiceWorker, setThemeColour } from './game/pwa.ts';
+import { clearGamesLink, gamesInLink, unpackGames } from './game/transfer.ts';
 import { keepScreenAwake } from './game/wakelock.ts';
 import {
   clearPuzzleLink,
+  importBackup,
   linkedPuzzle,
   loadHistory,
   loadSaveFor,
@@ -13,14 +15,15 @@ import {
   saveSettings,
   saveFitsPuzzle,
   retireGeneratedPuzzles,
+  unfinishedSaves,
   unplayedNumbers,
 } from './game/storage.ts';
 import type { History, Settings, Theme } from './game/storage.ts';
 import type { AppContext } from './ui/app-context.ts';
-import { clear, el } from './ui/dom.ts';
+import { clear, el, many } from './ui/dom.ts';
 import { openHelp } from './ui/help.ts';
 import { buildMenu } from './ui/menu.ts';
-import { closeAllOverlays, closeTopOverlay, onOverlayClose, onOverlayOpen, overlaysOpen, toast } from './ui/overlay.ts';
+import { closeAllOverlays, closeTopOverlay, confirmPanel, onOverlayClose, onOverlayOpen, overlaysOpen, toast } from './ui/overlay.ts';
 import { previewFireworks } from './ui/celebration.ts';
 import { PlayScreen } from './ui/play.ts';
 import { openSettings } from './ui/settings.ts';
@@ -395,6 +398,55 @@ class App implements AppContext {
   }
 }
 
+/**
+ * Games arriving from another copy of Kakuro.
+ *
+ * The link is emptied before anything is read out of it, so that a refresh
+ * cannot bring the same games in twice and they are not left sitting in the
+ * address bar afterwards. What arrives replaces what is here, which is the
+ * whole point when moving house and a shock when it is not, so a device with
+ * games of its own is asked first.
+ */
+async function acceptGames(app: App): Promise<void> {
+  const carried = gamesInLink();
+  if (!carried) return;
+  clearGamesLink();
+
+  let backup: unknown;
+  try {
+    backup = await unpackGames(carried);
+  } catch (error) {
+    toast(error instanceof Error ? error.message : 'That link does not carry Kakuro games.');
+    return;
+  }
+
+  const take = (): void => {
+    try {
+      const brought = importBackup(backup);
+      app.reload();
+      toast(
+        brought.settingsOnly
+          ? 'Your settings came over. Those games were made by an older set of puzzles, so they stayed behind.'
+          : `Brought over ${many(brought.history, 'puzzle')} and ${many(brought.saves, 'game')}.`,
+      );
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Those games could not be brought over.');
+    }
+  };
+
+  if (Object.keys(loadHistory()).length === 0 && unfinishedSaves().length === 0) {
+    take();
+    return;
+  }
+
+  confirmPanel(
+    'Bring the games in that link over?',
+    'The history, settings and unfinished games already on this device are replaced by the ones in the link.',
+    'Bring them over',
+    take,
+  );
+}
+
 /*
  * Starting the app is the one thing that cannot be allowed to fail quietly.
  *
@@ -407,8 +459,16 @@ class App implements AppContext {
 const root = document.querySelector<HTMLElement>('#app');
 if (root) {
   try {
-    new App(root);
+    const app = new App(root);
     window.kakuroStarted = true;
+    void acceptGames(app);
+    /*
+     * A link pasted into a tab already at that address changes the fragment
+     * and nothing else: no load, no start, and the games would sit in the bar
+     * unread. Clearing the link is itself such a change, which comes straight
+     * back here and finds nothing to do.
+     */
+    window.addEventListener('hashchange', () => void acceptGames(app));
   } catch (error) {
     window.kakuroRescue?.(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
   }

@@ -1639,6 +1639,22 @@ p {
   background: var(--panel-2);
 }
 
+/*
+ * The copies you can move your games to. Two of them share a row as Export
+ * and Import do, but there is no reason the game is served from only two, and
+ * `.tabs` would answer a third by cutting all of them to a thumb's width and
+ * breaking the addresses across lines mid-word. These take the width of what
+ * they say and wrap when there is no more room.
+ */
+.tabs.wrapped {
+  flex-wrap: wrap;
+}
+
+.tabs.wrapped button {
+  flex: 1 1 auto;
+  padding-inline: 0.6rem;
+}
+
 .tabs button.on {
   background: var(--accent-dim);
   border-color: var(--accent);

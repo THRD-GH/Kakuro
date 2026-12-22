@@ -132,6 +132,47 @@ test('current saves are untouched, and deleting one leaves the rest', () => {
   assert.deepEqual(left, [1, 3]);
 });
 
+/*
+ * A damaged save is dropped on the way out of storage, because the thing that
+ * reads it next is the menu, and the menu is the app: one save with no
+ * solution in it threw before a single pixel had been drawn, which on a phone
+ * is a white screen on every launch and no way back from inside the app.
+ */
+test('a save that cannot be played is dropped rather than handed out', () => {
+  store.clear();
+  // A solution with a digit still to be written in, so it counts as unfinished.
+  const answer = new Array(81).fill(0);
+  answer[0] = 5;
+  const sound = {
+    id: { size: 9, level: 1, number: 7 },
+    puzzle: { size: 9, solution: answer, runs: [] },
+    values: new Array(81).fill(0),
+    marks: new Array(81).fill(0),
+    elapsedMs: 0,
+    hints: 0,
+    checks: 0,
+    savedAt: 2,
+  };
+  const damaged = {
+    '9-1-1': { id: { size: 9, level: 1, number: 1 }, values: [], marks: [], savedAt: 1 },
+    '9-1-2': { id: { size: 9, level: 1, number: 2 }, puzzle: { size: 9 }, values: [], marks: [], savedAt: 1 },
+    '9-1-3': { id: { size: 9, level: 1, number: 3 }, puzzle: { size: 9, solution: new Array(81).fill(0) }, savedAt: 1 },
+    '9-1-7': sound,
+  };
+  localStorage.setItem('kk:v1:save', JSON.stringify(damaged));
+
+  const left = unfinishedSaves();
+  assert.deepEqual(left.map((save) => save.id.number), [7], 'only the playable one survives');
+  // And the store is rewritten, so the damage is gone rather than read again.
+  assert.deepEqual(Object.keys(JSON.parse(store.get('kk:v1:save') ?? '{}')), ['9-1-7']);
+});
+
+test('a save table that is not a table at all leaves the menu standing', () => {
+  store.clear();
+  localStorage.setItem('kk:v1:save', JSON.stringify({ '9-1-1': null, '9-1-2': 4, '9-1-3': 'no' }));
+  assert.deepEqual(unfinishedSaves(), []);
+});
+
 // ------------------------------------------------------------------ backups
 
 const seed = (): void => {

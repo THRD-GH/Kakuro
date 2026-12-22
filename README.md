@@ -362,6 +362,38 @@ outright, unfinished games with it, after asking. Opened from a puzzle, Stats
 saves the game first and its way out leads back to that puzzle, board and clock
 as they were, and the phone's back gesture goes the same way.
 
+## When it will not start
+
+The app is on the device, so the things that can stop it opening are on the
+device too, and one of them used to stop it for good. A saved game is read
+back out of storage as a shape, and only an id was ever checked: a save filed
+under a real puzzle but holding no solution passed that check, and the menu
+counts the unfinished games on its way up, which reads every save's solution.
+The exception landed before anything had been drawn. On a phone that is a
+white screen on every launch — and nothing to tap, because everything that
+could have cleared it was inside the app that would not start. A backup
+brought in from outside was already checked to the cell; the device's own
+store was handed over as it stood. Both go through the same check now, and a
+save that cannot be played is dropped where one save is lost rather than
+thrown at the app.
+
+Behind that, `index.html` carries a safety net of its own, built by nothing
+and bundled with nothing, so it still stands when the stylesheet and the
+module are both gone: a script that fails to load, or ten seconds with the
+page still empty, puts up a plain page with the error on it, a button to keep
+a copy of the device's games in the app's own backup format, and a button to
+throw the saved games and the generated grids away — times, streaks and
+settings are left alone, being the part that cannot be made again. The app
+clears whatever is on the page on its way up, so a slow start that arrives
+late simply draws over it.
+
+The worker takes the same view of the network. A launch asks it first, so a
+new version lands on the next launch rather than the one after, but it waits
+2.5 seconds and no longer: a connection that is up and not answering is not
+one `fetch` rejects, and an app sitting complete in the cache should not be
+kept waiting on it. A host answering with an error page counts as no answer
+either, where it used to be passed straight through.
+
 ## Your data and the pool
 
 The Game tab of Settings ends with **Your data**, as in the other DanDoku games,

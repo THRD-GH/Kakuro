@@ -16,9 +16,230 @@
     <meta name="apple-mobile-web-app-title" content="Kakuro" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="mobile-web-app-capable" content="yes" />
+
+    <!-- The rescue page's own styling: it has to stand without the stylesheet. -->
+    <style>
+      .rescue {
+        max-width: 26rem;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+        font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+        color: #17273d;
+      }
+
+      .rescue h1 {
+        margin: 0 0 0.75rem;
+        font-size: 1.5rem;
+        letter-spacing: -0.01em;
+      }
+
+      .rescue p {
+        margin: 0 0 0.75rem;
+        line-height: 1.45;
+      }
+
+      .rescue-why {
+        font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+        font-size: 0.8rem;
+        padding: 0.5rem 0.6rem;
+        border: 1px solid #17273d3d;
+        overflow-wrap: anywhere;
+      }
+
+      .rescue-actions {
+        display: grid;
+        gap: 0.5rem;
+        margin: 1.25rem 0;
+      }
+
+      .rescue-button {
+        font: inherit;
+        color: inherit;
+        padding: 0.7rem 0.9rem;
+        border: 2px solid #17273d;
+        border-radius: 2px;
+        background: #fffdfa;
+        cursor: pointer;
+      }
+
+      .rescue-note {
+        font-size: 0.85rem;
+        color: #66717c;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .rescue {
+          color: #e8e4da;
+        }
+
+        .rescue-why {
+          border-color: #e8e4da33;
+        }
+
+        .rescue-button {
+          border-color: #e8e4da;
+          background: #16212f;
+        }
+
+        .rescue-note {
+          color: #b0bbc7;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <!--
+      The shell's own safety net, and the reason it is here rather than in the
+      app: it has to work when the app does not.
+
+      A module that will not load, or one that throws on its way up, leaves
+      this div empty — a white page, with nothing on it to tap. One damaged
+      saved game did that, and it stayed done, because everything that could
+      have cleared it was inside the app that would not start. So the page
+      rescues itself: a script that fails to load, or ten seconds with nothing
+      drawn, puts up a plain page with the error on it, a copy of the data to
+      keep, and a way to throw the saved games away.
+
+      Nothing here is built or bundled, so it still stands if the stylesheet
+      and the module are both gone.
+    -->
+    <script>
+      (function () {
+        var KEYS = ['kk:v1:settings', 'kk:v1:history', 'kk:v1:save', 'kk:v1:cache', 'kk:v1:generator'];
+        var WAIT_MS = 10000;
+        var shown = false;
+
+        function read(key) {
+          try {
+            return JSON.parse(localStorage.getItem(key));
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function el(tag, text, className) {
+          var node = document.createElement(tag);
+          if (text) node.textContent = text;
+          if (className) node.className = className;
+          return node;
+        }
+
+        function button(label, onClick) {
+          var node = el('button', label, 'rescue-button');
+          node.type = 'button';
+          node.addEventListener('click', onClick);
+          return node;
+        }
+
+        /* The app's own backup shape, so Import in Settings takes it back. */
+        function keep() {
+          var saves = read('kk:v1:save') || {};
+          var data = {
+            app: 'kakuro',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            generator: read('kk:v1:generator') || 1,
+            settings: read('kk:v1:settings') || {},
+            history: read('kk:v1:history') || {},
+            saves: Object.keys(saves)
+              .map(function (key) {
+                return saves[key];
+              })
+              /* The damaged one is why this page is up; a file carrying it
+                 would be refused by Import, which helps nobody. */
+              .filter(function (save) {
+                return (
+                  save &&
+                  save.puzzle &&
+                  Array.isArray(save.puzzle.solution) &&
+                  Array.isArray(save.values) &&
+                  Array.isArray(save.marks) &&
+                  save.values.length === save.puzzle.solution.length &&
+                  save.marks.length === save.puzzle.solution.length
+                );
+              })
+          };
+          var url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+          var link = document.createElement('a');
+          link.href = url;
+          link.download = 'kakuro-backup.json';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () {
+            URL.revokeObjectURL(url);
+          }, 10000);
+        }
+
+        /*
+         * The saved games and the generated grids, which are the two things a
+         * device can hold that are both large and rebuildable. Settings,
+         * times and streaks are left where they are: they are not what stops
+         * an app starting, and they are the part that cannot be made again.
+         */
+        function clearGames() {
+          try {
+            localStorage.removeItem('kk:v1:save');
+            localStorage.removeItem('kk:v1:cache');
+          } catch (e) {
+            /* Nothing to clear if the store cannot be reached at all. */
+          }
+          location.reload();
+        }
+
+        function rescue(why) {
+          var app = document.getElementById('app');
+          if (shown || window.kakuroStarted || !app || app.firstChild) return;
+          shown = true;
+
+          var panel = el('div', null, 'rescue');
+          panel.appendChild(el('h1', 'Kakuro could not start.'));
+          panel.appendChild(
+            el('p', 'The game is still on this phone. Something it had kept stopped it from opening, and nothing here leaves the device.')
+          );
+          if (why) panel.appendChild(el('p', why, 'rescue-why'));
+
+          var actions = el('div', null, 'rescue-actions');
+          actions.appendChild(button('Try again', function () {
+            location.reload();
+          }));
+          actions.appendChild(button('Save a copy of my games', keep));
+          actions.appendChild(button('Clear saved games and start', function () {
+            if (confirm('Throw away the games in progress on this phone? Times, streaks and settings are kept.')) clearGames();
+          }));
+          panel.appendChild(actions);
+          panel.appendChild(
+            el('p', 'If it still will not start, clear this app\u2019s storage in the phone\u2019s settings and open it again.', 'rescue-note')
+          );
+
+          app.appendChild(panel);
+        }
+
+        window.kakuroRescue = rescue;
+
+        /* A script that never arrives: the stylesheet and the module both. */
+        window.addEventListener(
+          'error',
+          function (event) {
+            var target = event.target;
+            if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) {
+              rescue('The app\u2019s own files did not load.');
+            }
+          },
+          true
+        );
+
+        /*
+         * And an app that loaded and then never drew anything. It only draws
+         * over an empty page, so a slow start that arrives late is not
+         * interrupted: the app clears whatever is here on its way up.
+         */
+        setTimeout(function () {
+          rescue('The app did not start within ten seconds.');
+        }, WAIT_MS);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

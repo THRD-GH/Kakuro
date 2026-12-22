@@ -54,6 +54,9 @@ const SHELL = ${JSON.stringify(['./', ...shell], null, 2)};
  */
 const MATCH = { ignoreVary: true };
 
+/** How long a launch waits on the network before the cache answers instead. */
+const NAVIGATION_WAIT = 2500;
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -78,6 +81,19 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/** The shell this worker installed: one set of files that agree with each other. */
+function shell() {
+  return caches.match('./', MATCH).then((hit) => hit || caches.match('./index.html', MATCH));
+}
+
+/** The network, with a host that answers \`404\` counted as no answer at all. */
+function fromNetwork(request) {
+  return fetch(request).then((response) => {
+    if (!response || !response.ok) throw new Error('the host refused it');
+    return response;
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -85,13 +101,34 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigations fall back to the cached shell so the app opens offline.
+  /*
+   * Navigations: the network first, but not for long.
+   *
+   * The point of the network going first is that a new version lands on the
+   * next launch rather than the one after. The point of the cache is that the
+   * game is on the device and should open. Waiting on \`fetch\` with no limit
+   * gave the first of those and quietly gave up the second: a connection that
+   * is up but not answering — a weak signal, a hotspot that accepts the
+   * connection and says nothing — is not a connection \`fetch\` rejects, so an
+   * app that is sitting complete in the cache waits on it anyway, showing
+   * nothing, for as long as the phone's own timeout runs.
+   *
+   * So the two race. Whatever the network has after \`NAVIGATION_WAIT\` is no
+   * longer worth the wait, and the shell in the cache is a complete, agreeing
+   * set — the one this worker installed — so serving it costs a launch's
+   * freshness and nothing else. A refusal, or a host answering with an error
+   * page, counts as no answer too: it used to be passed straight through to
+   * the player.
+   */
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() =>
-        caches
-          .match('./', MATCH)
-          .then((hit) => hit || caches.match('./index.html', MATCH)),
+      shell().then((cached) =>
+        cached
+          ? Promise.race([
+              fromNetwork(request),
+              new Promise((resolve) => setTimeout(resolve, NAVIGATION_WAIT)).then(() => cached),
+            ]).catch(() => cached)
+          : fromNetwork(request).catch(() => fetch(request)),
       ),
     );
     return;

@@ -395,8 +395,24 @@ class App implements AppContext {
   }
 }
 
+/*
+ * Starting the app is the one thing that cannot be allowed to fail quietly.
+ *
+ * Everything the app knows comes off this device, and a store it cannot make
+ * sense of used to take the whole screen with it: `#app` stayed empty, which
+ * is a white page with nothing on it to tap, every launch, until the device's
+ * storage was cleared from outside the app. The shell in index.html puts up a
+ * plain page instead, with the error on it and a way out of it.
+ */
 const root = document.querySelector<HTMLElement>('#app');
-if (root) new App(root);
+if (root) {
+  try {
+    new App(root);
+    window.kakuroStarted = true;
+  } catch (error) {
+    window.kakuroRescue?.(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+  }
+}
 
 /*
  * The worker found a new version by itself and has taken the page over, but

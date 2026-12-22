@@ -411,6 +411,32 @@ type SaveTable = Record<string, SavedGame>;
  * the save carries the whole puzzle and that has it, so a half-finished game
  * from an older build survives its own filing system.
  */
+/**
+ * A save with a body that can be played, not just an id that can be read.
+ *
+ * `filedAs` says which puzzle a save claims to be; this says whether there is
+ * a game in it. Both are needed, and only one of them was being asked on the
+ * way out of storage: a backup brought in from outside was checked to the
+ * cell, while whatever this device had kept was handed over as it stood.
+ *
+ * So one damaged save was enough to end the app on that device, for good. The
+ * menu counts the unfinished games on its way up, counting them reads every
+ * save's solution, and a save with no solution in it threw before anything had
+ * been drawn — a white screen, every launch, with the thing that could have
+ * cleared it inside the app that would not start.
+ */
+function wholeSave(save: SavedGame, id: PuzzleId): boolean {
+  const cells = id.size * id.size;
+  return (
+    Array.isArray(save.puzzle?.solution) &&
+    save.puzzle.solution.length === cells &&
+    Array.isArray(save.values) &&
+    save.values.length === cells &&
+    Array.isArray(save.marks) &&
+    save.marks.length === cells
+  );
+}
+
 function loadSaves(): SaveTable {
   const raw = read<SaveTable>(KEY.save, {});
   const table: SaveTable = {};
@@ -421,6 +447,14 @@ function loadSaves(): SaveTable {
     if (!id) {
       // No size on the id and none on the puzzle either: there is no board
       // this could open, so there is nothing to keep.
+      changed = true;
+      continue;
+    }
+
+    // Filed under a real puzzle, but with nothing playable in it. Dropped
+    // here, where one save is lost, rather than thrown at whatever reads it
+    // next, where the app is.
+    if (!wholeSave(save, id)) {
       changed = true;
       continue;
     }
@@ -580,16 +614,11 @@ export function importBackup(raw: unknown): Restored {
   }
   const saves = Array.isArray(data.saves) ? data.saves : [];
   for (const save of saves) {
-    const cells = save?.puzzle?.size * save?.puzzle?.size;
-    const whole =
-      filedAs(save) !== null &&
-      Array.isArray(save.puzzle?.solution) &&
-      save.puzzle.solution.length === cells &&
-      Array.isArray(save.values) &&
-      save.values.length === cells &&
-      Array.isArray(save.marks) &&
-      save.marks.length === cells;
-    if (!whole) throw new Error('That backup has a damaged saved game.');
+    // The same question the device's own store is asked, in the one place it
+    // was always asked: a file from elsewhere is refused outright, since the
+    // player still has whatever they had before it.
+    const id = filedAs(save);
+    if (!id || !wholeSave(save, id)) throw new Error('That backup has a damaged saved game.');
   }
 
   const settings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };

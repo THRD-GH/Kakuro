@@ -24,17 +24,33 @@ export interface Copy {
   url: string;
 }
 
-export const COPIES: Copy[] = [
-  { name: 'dandoku.com', url: 'https://dandoku.com/kakuro/' },
-  { name: 'thrd-gh.github.io', url: 'https://thrd-gh.github.io/Kakuro/' },
-];
+/** Where the game lives. */
+export const HOME: Copy = { name: 'dandoku.com', url: 'https://dandoku.com/kakuro/' };
 
 /**
- * The copies that are not this one. A development server matches neither, so
- * both are offered there, which is how this is tried before it is needed.
+ * Where it used to live.
+ *
+ * These addresses still serve the game, since the same build is published to
+ * both and the worker on a phone keeps its own copy of whichever one it was
+ * installed from. What they no longer do is keep a player there: a page
+ * served from one of them sends its visitor home, with this device's games if
+ * it is holding any and they have not gone across already.
+ */
+export const OLD: Copy[] = [{ name: 'thrd-gh.github.io', url: 'https://thrd-gh.github.io/Kakuro/' }];
+
+/** Whether this page is being served from an address the game has left. */
+export function hasMovedOn(here: string): boolean {
+  return OLD.some((copy) => here.startsWith(copy.url));
+}
+
+/**
+ * Where games can be sent from here: home, unless this is home. An old
+ * address is never offered, since anything sent there would be sent straight
+ * back, and a development server is offered home like anywhere else, which is
+ * how this is tried before it is needed.
  */
 export function otherCopies(here: string): Copy[] {
-  return COPIES.filter((copy) => !here.startsWith(copy.url));
+  return here.startsWith(HOME.url) ? [] : [HOME];
 }
 
 /** The key the games travel under, and the format they are written in. */
@@ -112,13 +128,37 @@ export async function unpackGames(payload: string): Promise<unknown> {
   }
 }
 
-/** The address of another copy, carrying what has already been packed. */
-export function linkFor(copy: Copy, payload: string): string {
-  const link = `${copy.url}#${KEY}=${payload}`;
+function capped(link: string): string {
   if (link.length > MAX_LINK) {
     throw new Error('There is too much here for a link. Export a file and import it there instead.');
   }
   return link;
+}
+
+/** The address of another copy, carrying what has already been packed. */
+export function linkFor(copy: Copy, payload: string): string {
+  return capped(`${copy.url}#${KEY}=${payload}`);
+}
+
+/**
+ * Home, as reached from an address the game has left.
+ *
+ * Whatever the old address was asked for is asked of the new one: a link to a
+ * particular puzzle is a query, so it travels as it stands and the player
+ * lands on the grid they followed rather than the menu. The games ride in the
+ * fragment beside anything already there.
+ */
+export function onwardsFrom(here: string, carrying: string | null): string {
+  const from = new URL(here);
+  const to = new URL(HOME.url);
+  to.search = from.search;
+
+  const fragment = new URLSearchParams(from.hash.replace(/^#/, ''));
+  if (carrying !== null) fragment.set(KEY, carrying);
+  const left = fragment.toString();
+  to.hash = left === '' ? '' : `#${left}`;
+
+  return capped(to.toString());
 }
 
 /** The same, packing as it goes. */

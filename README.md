@@ -427,12 +427,33 @@ dialog in front of them saying so. A link is not that. It can be months old,
 followed from a bookmark long after the games here became the newer ones. So a
 puzzle finished on either side stays finished, the better time is the one
 kept, with the hints, the checks and the date of the run that set it, and a
-game in progress is whichever was saved later. Whether a puzzle has been put
-back in the pool is left as this device has it, that being a choice someone
-made here. Only a device with no look of its own takes the theme, keypad side
+game in progress is whichever was saved later. A half-done board arriving for
+a puzzle that is already solved is refused, since solving one here throws its
+board away and taking the old copy would stand a finished puzzle back up in
+the menu. Whether a puzzle has been put back in the pool is left as this
+device has it, that being a choice someone made here, and a puzzle put back
+does take an arriving game in progress. Only a device with no look of its own takes the theme, keypad side
 and background that arrive. The question is asked of the device as it was when
 the page opened, since a link that names a puzzle opens it on the way up and
 writes a history entry doing so.
+
+Since 22 December the game lives at `dandoku.com/kakuro/`, and
+`thrd-gh.github.io/Kakuro/` is an address it has moved away from. A page
+served from there sends its visitor home as it starts, with this device's
+games in the link if it is holding any, so a player who has only ever had the
+old address keeps their history and their part-played grids without doing
+anything. Whatever the old address was asked for is asked of the new one, so a
+link to a particular puzzle still lands on that puzzle. It is replaced rather
+than pushed, Back belonging to wherever they came from rather than to an
+address that would only send them here again.
+
+It only runs where the game moved from, since the same build is published to
+both and a copy that sent everybody on from home would send them in a circle.
+It asks the new address first, so a phone with no signal keeps the game its
+worker has cached rather than a page that will not load. It carries the games
+once, recorded under `kk:v1:moved`, so a second visit cannot land on top of
+progress made since. And if they cannot be packed or would not fit, nothing
+moves at all, since staying is the only answer that does not strand them.
 
 The other address is asked whether it is serving before anything moves, since
 being right about an address is not the same as the game being at it: both

@@ -3,14 +3,26 @@ import type { Level, PuzzleId, Size } from './core/types.ts';
 import { displayPuzzleId } from './core/types.ts';
 import { getPuzzle, prefetch } from './game/generate.ts';
 import { registerServiceWorker, setThemeColour } from './game/pwa.ts';
-import { clearGamesLink, gamesInLink, unpackGames } from './game/transfer.ts';
+import {
+  HOME,
+  clearGamesLink,
+  gamesInLink,
+  hasMovedOn,
+  onwardsFrom,
+  packGames,
+  payloadInHash,
+  receptionAt,
+  unpackGames,
+} from './game/transfer.ts';
 import { keepScreenAwake } from './game/wakelock.ts';
 import {
   clearPuzzleLink,
+  gamesHandedOver,
   linkedPuzzle,
   loadHistory,
   loadSaveFor,
   loadSettings,
+  markGamesHandedOver,
   mergeBackup,
   saveSettings,
   saveFitsPuzzle,
@@ -338,6 +350,13 @@ class App implements AppContext {
    * one.
    */
   private spending = false;
+  /**
+   * Nothing is added to the history of an address that is handing its player
+   * on: opening a puzzle arms the guard, a shared link to the old address
+   * opens one on its way up, and that entry would be the one the redirect
+   * replaced, leaving the old address itself behind Back.
+   */
+  private leaving = false;
   private onMenu = true;
 
   private guardBackButton(): void {
@@ -365,13 +384,19 @@ class App implements AppContext {
   }
 
   private arm(): void {
-    if (this.guarded) return;
+    if (this.guarded || this.leaving) return;
     // A fresh entry, so the next popstate belongs to whoever presses back: a
     // back() of ours that the browser quietly refused must not leave the flag
     // standing, to swallow the next real press.
     this.spending = false;
     window.history.pushState({ kakuro: true }, '');
     this.guarded = true;
+  }
+
+  /** Held while this address hands its player on, and put back if they stay. */
+  holdBackGuard(hold: boolean): void {
+    this.leaving = hold;
+    if (!hold) this.syncGuard();
   }
 
   /**
@@ -408,6 +433,56 @@ class App implements AppContext {
       }
     });
   }
+}
+
+/**
+ * This address is one the game has moved away from, so the player goes home,
+ * and their games go with them.
+ *
+ * It happens on arrival because once an address sends people on, nothing on
+ * it can be reached to press: Settings and its Move your games are behind a
+ * page nobody stays on long enough to open.
+ *
+ * Five things keep it from doing harm. It only runs where the game actually
+ * moved from, since the same build is served at both addresses and one that
+ * sent everybody on from home would send them in a circle. It asks the new
+ * address first, so a phone that is offline, or out in the world with the
+ * site unreachable, keeps the game it has rather than a page that will not
+ * load: that is what the worker's cache is for. It carries the games once,
+ * so a later visit cannot land on top of progress made since. And if they
+ * cannot be packed or would not fit in an address, nothing moves, because
+ * staying is the only answer that does not strand them. And nothing adds to
+ * the history of a page that is leaving, since the entry a puzzle screen arms
+ * would be the one the redirect replaced, putting the old address itself
+ * behind Back to send them forward again.
+ *
+ * It is told where it arrived rather than looking: a link to a puzzle is a
+ * query, the app reads that query on its way up and takes it back out of the
+ * address, and by the time the new address has answered there is nothing left
+ * in the bar to carry. Asked a second too late, every shared link would have
+ * landed on the menu.
+ */
+async function leaveOldAddress(here: string, app: App): Promise<void> {
+  if (!hasMovedOn(here)) return;
+  // Games are arriving in this very link: take them in, and go next time.
+  if (payloadInHash(new URL(here).hash) !== null) return;
+
+  app.holdBackGuard(true);
+  const stay = (): void => app.holdBackGuard(false);
+  if ((await receptionAt(HOME)) !== 'ready') return stay();
+
+  let onwards: string;
+  try {
+    const carrying = !gamesHandedOver() && holdsGames() ? await packGames() : null;
+    onwards = onwardsFrom(here, carrying);
+    if (carrying !== null) markGamesHandedOver();
+  } catch {
+    return stay();
+  }
+
+  // Replaced rather than pushed: Back belongs to wherever they came from, not
+  // to an address that would only send them here again.
+  window.location.replace(onwards);
 }
 
 /** Anything on this device worth carrying, or worth asking about. */
@@ -487,6 +562,9 @@ async function acceptGames(app: App, heldOnArrival?: boolean): Promise<void> {
 /** What this device was holding before the app wrote anything of its own. */
 const heldOnArrival = holdsGames();
 
+/** The address as it arrived, before the app reads the puzzle link out of it. */
+const arrivedAt = window.location.href;
+
 const root = document.querySelector<HTMLElement>('#app');
 if (root) {
   try {
@@ -500,6 +578,7 @@ if (root) {
      * back here and finds nothing to do.
      */
     window.addEventListener('hashchange', () => void acceptGames(app));
+    void leaveOldAddress(arrivedAt, app);
   } catch (error) {
     window.kakuroRescue?.(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
   }

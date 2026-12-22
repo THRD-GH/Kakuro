@@ -12,8 +12,11 @@ import {
   saveSettings,
 } from '../src/game/storage.ts';
 import {
-  COPIES,
+  HOME,
+  OLD,
+  hasMovedOn,
   linkFor,
+  onwardsFrom,
   otherCopies,
   packGames,
   payloadInHash,
@@ -98,21 +101,57 @@ test('the payload is found in a fragment that carries other things too', () => {
   assert.equal(payloadInHash(''), null);
 });
 
-test('the copy you are on is not offered as somewhere to move to', () => {
-  const here = COPIES[0]!;
-  const away = otherCopies(`${here.url}?p=20-5-382`);
-  assert.equal(away.length, COPIES.length - 1);
-  assert.ok(!away.some((copy) => copy.url === here.url));
-  // A development server is neither, so both are there to be tried.
-  assert.equal(otherCopies('http://127.0.0.1:5175/').length, COPIES.length);
+test('home is where games go, and home itself is offered nowhere', () => {
+  assert.deepEqual(otherCopies(`${HOME.url}?p=20-5-382`), []);
+  assert.deepEqual(otherCopies(OLD[0]!.url), [HOME]);
+  // A development server is neither, and is offered home like anywhere else.
+  assert.deepEqual(otherCopies('http://127.0.0.1:5175/'), [HOME]);
 });
 
 test('the link is the other address with the games after the hash', () => {
-  const link = linkFor(COPIES[0]!, '1z.AAA');
-  assert.equal(link, `${COPIES[0]!.url}#games=1z.AAA`);
+  const link = linkFor(HOME, '1z.AAA');
+  assert.equal(link, `${HOME.url}#games=1z.AAA`);
   assert.equal(payloadInHash(new URL(link).hash), '1z.AAA');
 });
 
 test('too much to carry is said plainly, not sent as a broken address', () => {
-  assert.throws(() => linkFor(COPIES[0]!, 'A'.repeat(200_001)), /Export a file/);
+  assert.throws(() => linkFor(HOME, 'A'.repeat(200_001)), /Export a file/);
+});
+
+// --------------------------------------------------- the address it moved from
+
+test('only the addresses the game left send anyone on', () => {
+  assert.ok(hasMovedOn(OLD[0]!.url));
+  assert.ok(hasMovedOn(`${OLD[0]!.url}?p=20-5-382&g=1`));
+  // Home does not send people home: that is the circle to avoid.
+  assert.ok(!hasMovedOn(HOME.url));
+  assert.ok(!hasMovedOn(`${HOME.url}#games=1z.AAA`));
+  // Nor does a development server, where the game has not moved from.
+  assert.ok(!hasMovedOn('http://127.0.0.1:5175/?p=20-5-382'));
+});
+
+test('the puzzle someone followed a link to travels with them', () => {
+  const onwards = onwardsFrom(`${OLD[0]!.url}?p=20-5-382&g=1`, '1z.AAA');
+  const url = new URL(onwards);
+  assert.equal(url.origin + url.pathname, HOME.url.replace(/\/$/, '') + '/');
+  assert.equal(url.searchParams.get('p'), '20-5-382');
+  assert.equal(url.searchParams.get('g'), '1');
+  assert.equal(payloadInHash(url.hash), '1z.AAA');
+});
+
+test('a device with nothing to carry is simply sent on', () => {
+  const url = new URL(onwardsFrom(OLD[0]!.url, null));
+  assert.equal(url.hash, '');
+  assert.equal(url.search, '');
+  assert.equal(url.toString(), HOME.url);
+});
+
+test('whatever was already in the fragment goes too', () => {
+  const url = new URL(onwardsFrom(`${OLD[0]!.url}#tab=stats`, '1z.AAA'));
+  assert.equal(payloadInHash(url.hash), '1z.AAA');
+  assert.equal(new URLSearchParams(url.hash.slice(1)).get('tab'), 'stats');
+});
+
+test('games too big for an address stop the move rather than being dropped', () => {
+  assert.throws(() => onwardsFrom(OLD[0]!.url, 'A'.repeat(200_001)), /Export a file/);
 });

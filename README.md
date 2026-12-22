@@ -61,9 +61,9 @@ why there is no Notes mode.
 | --- | --- |
 | Tap cell | Select it — on press, not release, so a tap that drifts still lands |
 | Tap a keypad digit | Toggle that digit in the cell |
-| Long-click / double-click a digit | Force it in as the answer, tidying the marks in both its runs |
-| Long-click Clear | Empty the cell |
-| Long-click Marks | Pencil in what is possible in every cell — no further |
+| Hold a digit, or double-tap it | Force it in as the answer, tidying the marks in both its runs |
+| Hold Clear | Empty the cell |
+| Hold Marks | Pencil in what is possible in every cell — no further |
 
 Keyboard: arrows move, `1`–`9` toggle, `Shift`+digit or a quick double press forces, `Delete` or
 `Backspace` clears, `M` fills the marks, `Z` undoes, `Y` redoes, `F` puts on the fireworks. When Check or
@@ -83,7 +83,7 @@ as a hold on a digit, where it forces the answer, but not on a guard: digits
 get double-tapped all the time, and a double-tap that lands on a tool instead
 is the very accident the guard is there for. A tap is not ignored in silence,
 though, which made a guarded button look broken: it brings up a toast saying
-the button needs a long press. When Check or Hint is guarded, `C` or `H`
+to hold the button. When Check or Hint is guarded, `C` or `H`
 without `Shift` says what it needs in the same way.
 
 A rule-out lives only as long as the run it was made about. It says *not these

@@ -28,7 +28,7 @@ export const TECHNIQUE_NAMES: Record<Technique, string> = {
 
 /** One line each, for the hint panel and the level guide. */
 export const TECHNIQUE_BLURBS: Record<Technique, string> = {
-  'unique-combination': 'A clue that can be written only one way — 17 in two cells is 8 and 9.',
+  'unique-combination': 'A clue that can be written only one way: 17 in two cells is 8 and 9.',
   'naked-single': 'One digit left in a cell once everything else has been ruled out.',
   'combination-union': 'Several combinations remain, but they agree on which digits are impossible.',
   'hidden-single': 'A digit every remaining combination needs, with one cell left that can hold it.',
@@ -468,7 +468,7 @@ export class Solver {
         removals,
         text:
           `No combination for ${clueName(run)} can be dealt out with ${listDigits(struck)} ` +
-          `${removals.length === 1 ? 'in that cell' : 'in those cells'} — the rest of the run ` +
+          `${removals.length === 1 ? 'in that cell' : 'in those cells'}. The rest of the run ` +
           `would have nowhere to go.`,
       };
     }

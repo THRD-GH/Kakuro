@@ -39,7 +39,7 @@ const LEVEL_GUIDE: Record<Level, { lead: string; techniques: TechniqueKey[] }> =
     techniques: ['combination-matching'],
   },
   6: {
-    lead: 'Dealing again, on a grid that holds out most of the way — and on the hardest, a band of the grid read as one.',
+    lead: 'Dealing again, on a grid that holds out most of the way. On the hardest, a band of the grid read as one.',
     techniques: ['combination-matching', 'sum-difference'],
   },
 };

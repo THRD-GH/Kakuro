@@ -115,8 +115,8 @@ class App implements AppContext {
 
     if (forgotten > 0) {
       toast(
-        `New puzzles have been regenerated — ${forgotten} played ` +
-          `${forgotten === 1 ? 'grid is' : 'grids are'} no longer in the pool`,
+        `New puzzles have been regenerated. ${forgotten} played ` +
+          `${forgotten === 1 ? 'grid is' : 'grids are'} no longer in the pool.`,
       );
     }
   }

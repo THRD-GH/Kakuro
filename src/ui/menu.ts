@@ -76,15 +76,12 @@ export function buildMenu(app: AppContext): HTMLElement {
     node.append(resume);
   }
 
-  // One block at the foot, so that with a picture behind the menu the two
-  // lines of small print share one tile rather than sitting on the image.
+  // A block at the foot, so that with a picture behind the menu the build
+  // stamp sits on a tile of its own rather than on the image.
   node.append(
     el(
       'div',
       { class: 'menu-tail' },
-      // In the belts' own language, and true: every puzzle here has exactly
-      // one answer and can be finished by reasoning alone.
-      el('p', { class: 'hint-line', text: 'Every grid reasons out without a guess. The dojo never closes.' }),
       el('footer', { class: 'menu-foot' }, el('span', { text: buildStamp() })),
     ),
   );
@@ -141,7 +138,7 @@ function levelRow(app: AppContext, level: Level): HTMLElement {
   const play = el('button', {
     class: 'level-play',
     type: 'button',
-    'aria-label': `Play ${info.name}, ${info.rank} — ${info.asks}. ${left} left.`,
+    'aria-label': `Play ${info.name}, ${info.rank}: ${info.asks}. ${left} left.`,
   });
   play.append(
     el(

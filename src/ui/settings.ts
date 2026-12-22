@@ -173,7 +173,7 @@ function backgroundPicker(app: AppContext): HTMLElement {
     keepPhoto(chosen)
       .then((kept) => {
         if (!kept) {
-          toast('Could not keep that photo — storage is full or private.');
+          toast('Could not keep that photo. Storage is full or private.');
           return;
         }
         choose('custom');
@@ -485,6 +485,6 @@ async function askForUpdate(button: HTMLButtonElement): Promise<void> {
   }
   button.disabled = false;
   if (found === 'offline') toast('No answer from the server. Try again on a connection.');
-  else if (found === 'none') toast('Nothing installed here to update — a reload has the latest.');
+  else if (found === 'none') toast('Nothing installed here to update. A reload has the latest.');
   else toast('This is the latest version.');
 }

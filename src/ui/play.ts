@@ -429,13 +429,13 @@ export class PlayScreen {
         bindTap(button, { onTap: play });
         return;
       }
-      const name = button.getAttribute('aria-label') ?? 'This key';
+      const name = button.getAttribute('aria-label') ?? 'this key';
       bindTap(button, {
         onHold: play,
         // Undo and Redo are greyed out with nothing to take back, and a nudge
         // to hold a key that could do nothing anyway would only be noise.
         onTap: () => {
-          if (!button.disabled) toast(`${name} needs a long press.`);
+          if (!button.disabled) toast(`Hold ${name} to use it.`);
         },
         doubleTap: false,
       });
@@ -775,7 +775,7 @@ export class PlayScreen {
     this.game.checks++;
     if (wrong.length === 0) {
       const left = this.game.emptyCells().length;
-      toast(left === 0 ? 'All correct.' : `Nothing wrong so far — ${left} cells to go.`);
+      toast(left === 0 ? 'All correct.' : `Nothing wrong so far. ${left} cells to go.`);
       this.board.paint();
       this.queueSave();
       return;

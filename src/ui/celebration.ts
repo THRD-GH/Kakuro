@@ -18,7 +18,7 @@ export function previewFireworks(): void {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     openOverlay(
       el('p', {
-        text: 'This device asks for reduced motion, so fireworks are not shown — not here, and not when a puzzle is solved.',
+        text: 'This device asks for reduced motion, so fireworks are not shown here, and not when a puzzle is solved.',
       }),
       { title: 'Fireworks' },
     );

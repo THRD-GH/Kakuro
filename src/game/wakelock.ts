@@ -3,45 +3,64 @@
  * played, and a phone that dims every thirty seconds while you count a run is
  * its own kind of difficulty.
  *
- * The lock is dropped whenever the tab is hidden — the browser drops it for us
- * anyway — and retaken when it comes back, for as long as the caller still
- * wants it.
+ * Two things make it fiddly. The lock needs a secure context, and the browser
+ * drops it whenever the page is hidden — switching apps, locking the phone by
+ * hand — without saying that it will not come back. So what the game wants is
+ * kept here, and the lock is taken again whenever the page returns, for as
+ * long as the caller still wants it.
  */
-type Sentinel = { released: boolean; release(): Promise<void> };
-type WakeLockNavigator = Navigator & {
-  wakeLock?: { request(type: 'screen'): Promise<Sentinel> };
-};
-
-let sentinel: Sentinel | null = null;
+let sentinel: WakeLockSentinel | null = null;
 let wanted = false;
-let listening = false;
+let watching = false;
 
-async function take(): Promise<void> {
-  const api = (navigator as WakeLockNavigator).wakeLock;
-  if (!api || sentinel || document.hidden) return;
+async function acquire(): Promise<void> {
+  if (!wanted || sentinel !== null || document.hidden) return;
+  if (!('wakeLock' in navigator)) return;
   try {
-    sentinel = await api.request('screen');
-    sentinel.release = sentinel.release.bind(sentinel);
+    const held = await navigator.wakeLock.request('screen');
+    /*
+     * Let go by the browser rather than by us, so that a later return to the
+     * page asks for a fresh lock instead of trusting one that is already gone.
+     */
+    held.addEventListener('release', () => {
+      if (sentinel === held) sentinel = null;
+    });
+    sentinel = held;
+    /*
+     * Wanted no longer, the request having been in flight when the player left
+     * the puzzle. There was nothing to release at the moment they left, and
+     * nothing looked again when the lock arrived, so leaving a puzzle quickly
+     * held the screen awake with nothing open.
+     */
+    if (!wanted) void release();
   } catch {
-    // Denied, or the battery is too low. Nothing to do about it.
+    // Refused: no secure context, an unsupported browser, or a flat battery.
+    // Nothing to tell the player about — the puzzle plays either way.
+    sentinel = null;
   }
 }
 
-function drop(): void {
+async function release(): Promise<void> {
   const held = sentinel;
   sentinel = null;
-  void held?.release().catch(() => undefined);
+  try {
+    await held?.release();
+  } catch {
+    // Already gone.
+  }
 }
 
+/** Hold the screen awake, or stop holding it. Safe to call repeatedly. */
 export function keepScreenAwake(on: boolean): void {
   wanted = on;
-  if (!listening) {
-    listening = true;
+  if (!watching) {
+    watching = true;
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) drop();
-      else if (wanted) void take();
+      // Let go here too: the browser is expected to, but is not obliged to.
+      if (document.hidden) void release();
+      else void acquire();
     });
   }
-  if (on) void take();
-  else drop();
+  if (on) void acquire();
+  else void release();
 }

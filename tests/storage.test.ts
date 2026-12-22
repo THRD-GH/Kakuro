@@ -537,3 +537,31 @@ test('a board and belt is summed on its own, and resetting it takes its unfinish
     ['2-3'],
   );
 });
+
+/*
+ * An empty record says nothing a missing one would not, so it is left out
+ * rather than stored. With one in storage the stats screen could not add up
+ * its hints and went blank.
+ */
+test('an empty record in a link is left out, and the totals still add up', () => {
+  store.clear();
+  const brought = mergeBackup(
+    backupOf({
+      '9-1-2': null,
+      '9-1-3': { finished: true, bestMs: 60_000, bestAt: 1, hints: 1, checks: 0 },
+    }),
+  );
+  assert.equal(brought.history, 1, 'only the record that says something counted');
+  assert.deepEqual(Object.keys(loadHistory()), ['9-1-3']);
+  assert.equal(totalStats(loadHistory(), 1).hints, 1);
+});
+
+test('an empty record already in storage is read as though it were not there', () => {
+  store.clear();
+  localStorage.setItem(
+    'kk:v1:history',
+    JSON.stringify({ '9-1-2': null, '9-1-5': 'solved', '9-1-4': { finished: false, startedAt: 5 } }),
+  );
+  assert.deepEqual(Object.keys(loadHistory()), ['9-1-4']);
+  assert.equal(totalStats(loadHistory(), 1).played, 1);
+});

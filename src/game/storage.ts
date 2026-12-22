@@ -199,8 +199,25 @@ export function nextTheme(settings: Pick<Settings, 'theme' | 'darkTheme'>): Them
 
 export const historyKey = (id: PuzzleId): string => formatPuzzleId(id);
 
+/**
+ * The records that say something. An empty one, `null` in a puzzle's place,
+ * tells us nothing a missing record would not, and it cannot be read: the
+ * stats screen went blank trying to add up its hints. A hand-written file or
+ * a made-up link can carry one, so they are left out both on the way in and
+ * on the way out, and a copy that already holds one rights itself.
+ */
+function filledIn(history: Record<string, unknown>): History {
+  const out: History = {};
+  for (const [key, record] of Object.entries(history)) {
+    if (record && typeof record === 'object' && !Array.isArray(record)) {
+      out[key] = record as PuzzleRecord;
+    }
+  }
+  return out;
+}
+
 export function loadHistory(): History {
-  return read<History>(KEY.history, {});
+  return filledIn(read<Record<string, unknown>>(KEY.history, {}));
 }
 
 export function saveHistory(history: History): void {
@@ -624,7 +641,7 @@ function checkedBackup(raw: unknown): Partial<Backup> & { history: History; save
     const id = filedAs(save);
     if (!id || !wholeSave(save, id)) throw new Error('That backup has a damaged saved game.');
   }
-  return { ...data, history: data.history, saves };
+  return { ...data, history: filledIn(data.history), saves };
 }
 
 /**

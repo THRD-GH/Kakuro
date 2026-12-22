@@ -125,7 +125,7 @@ answering a question about a board nobody can see.
 **Keypad side**, under Display, puts the digits on the right under a right
 thumb, with the tools across from them, as killer-sudoku offers it; left is
 where they have always been. Only the two blocks swap: 1 to 9 keeps its order
-and the tools keep their rows. **Undo needs a hold**, under Game, guards Undo
+and the tools keep their rows. **Undo**, in the Needs a hold row under Game, guards Undo
 and Redo together, as killer-sudoku does — a stray Redo unpicks a move as
 surely as a stray Undo — and like Clear and Marks it leaves `Z` and `Y` alone.
 
@@ -336,9 +336,9 @@ that, but a canvas is drawn by script and has to check for itself. Reopening a
 puzzle that was already finished shows the panel without it, and leaving for
 the next puzzle stops a show that is still going.
 
-To see it without solving anything, Settings > Display has a row under the
-switch that plays the show on a panel of its own, standing in for the Solved
-panel so the layout is the one a solve gets, with Again to run it once more.
+To see it without solving anything, Show me, beside the switch under Settings >
+Display, plays the show on a panel of its own, standing in for the Solved panel
+so the layout is the one a solve gets, with Again to run it once more.
 `F` on a keyboard does the same from the menu or a puzzle. It plays whether or
 not the switch is on, since seeing it is how to decide; on a device that asks
 for reduced motion the panel says why there is nothing to see.
@@ -411,8 +411,9 @@ generator brings back its settings only, because its history and games name
 grids that no longer exist. The background photo stays on the device it was
 chosen on.
 
-Under it, **Move your games** is for the day the game moves house. What a
-browser keeps, it keeps per address, so the history on `thrd-gh.github.io` is
+**Moving house** is the other way games travel, and it needs no row in
+Settings: the old address does it by itself, as the next section describes. What
+a browser keeps, it keeps per address, so the history on `thrd-gh.github.io` is
 not the history on `dandoku.com` and no page at either can read the other's: a
 move would otherwise mean starting again, or a download, a file picker and two
 trips through Settings on a phone. Instead everything Export writes is squeezed
@@ -467,10 +468,25 @@ only answer that does not strand them.
 
 The other address is asked whether it is serving before anything moves, since
 being right about an address is not the same as the game being at it: both
-copies answer a cross-origin request, so a tap that would have landed on
-somebody's 404 with a pocketful of games says what happened and leaves you
-where you are. Copying a link does not ask, a link being a thing you keep
-until the other end is ready.
+copies answer a cross-origin request, and a move that would have landed on
+somebody's 404 with a pocketful of games stays where it is instead.
+
+Settings used to carry the move as a row of its own, for a player to make
+happen. It has gone: at home there was nothing to offer, since sending games
+back to an address that forwards them would send them in a circle, and at the
+old address the page has already done it by the time anyone could read the
+row.
+
+Settings is two tabs, Game and Display, in the same order and under the same
+names as the other three DanDoku games, so a player who knows one knows them
+all. Switches that are one idea between them now share a row of buttons rather
+than taking a row each: **Needs a hold** carries Clear, Check, Hint, Undo and
+Marks, **Highlight** carries Runs and Same digit, and any number of either can
+be on at once, which is why they say `aria-pressed` for themselves instead of
+pretending to be a choice. Fireworks keeps its switch and **Show me** in one
+row. The small print under each name is one short line: the screen is read with
+a puzzle waiting behind it, and what a hold is, or which key does what, is in
+How to play, which has room to explain.
 
 **Puzzles per belt**, first under Game, sets how many numbered grids each board
 and belt offers: 500, 1,000, 2,500 or 5,000, as killer-sudoku offers. Every grid

@@ -478,6 +478,19 @@ test('a stored dark theme that is not a dark theme falls back to night', () => {
   assert.equal(loadSettings().darkTheme, 'contrast');
 });
 
+test('settings written before the toggle existed come back to the theme they are in', () => {
+  store.clear();
+  // All anyone had chosen then was the theme itself.
+  store.set('kk:v1:settings', JSON.stringify({ theme: 'contrast' }));
+  const settings = loadSettings();
+  assert.equal(settings.darkTheme, 'contrast', 'High contrast is the dark theme in use, so it is the one to come back to');
+  assert.equal(nextTheme(settings), 'day');
+  assert.equal(nextTheme({ ...settings, theme: 'day' }), 'contrast', 'and not night, which nobody chose');
+
+  store.set('kk:v1:settings', JSON.stringify({ theme: 'day' }));
+  assert.equal(loadSettings().darkTheme, 'night', 'in daylight there is nothing to go on but the default');
+});
+
 // -------------------------------------------------------------------- stats
 
 test('a released puzzle is back in the pool but keeps its best time, until it is solved again', () => {

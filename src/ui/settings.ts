@@ -1,7 +1,5 @@
 import type { KeypadSide, Settings, Theme } from '../game/storage.ts';
 import { POOL_SIZES, exportBackup, importBackup, saveSettings } from '../game/storage.ts';
-import type { Copy } from '../game/transfer.ts';
-import { linkFor, otherCopies, packGames, receptionAt } from '../game/transfer.ts';
 import { checkForUpdate, whenUpdateLands } from '../kit/updates.ts';
 import type { AppContext } from './app-context.ts';
 import { BACKGROUNDS, customPhoto, forgetPhoto, keepPhoto } from './backgrounds.ts';
@@ -20,49 +18,41 @@ interface Toggle {
   detail: string;
 }
 
+/*
+ * One short line each. The screen is read while a puzzle waits behind it, and
+ * the settings whose names say what they do say it once. What a hold is, and
+ * which keys do what, is in How to play, which has room to explain.
+ */
 const TOGGLES: Toggle[] = [
-  {
-    key: 'allowSingleMark',
-    title: 'Allow single pencil marks',
-    detail: 'On, a lone digit you tap in stays a mark. Crossing marks off until one is left still answers the cell either way.',
-  },
+  { key: 'allowSingleMark', title: 'Allow single pencil marks', detail: 'A single digit you tap in stays a pencil mark.' },
   {
     key: 'autoRemoveMarks',
     title: 'Tidy pencil marks',
-    detail: 'Forcing an answer — long-click or double-click — strikes that digit from the marks in both its runs. A plain tap never does.',
+    detail: 'Holding a digit in as the answer removes it from the cells it rules out.',
   },
-  {
-    key: 'instantCheck',
-    title: 'Flag broken runs at once',
-    detail: 'A repeat or an overshoot, not the hidden answer — Check still marks digits that are actually wrong.',
-  },
-  { key: 'checkNeedsHold', title: 'Check needs a hold', detail: 'Check is counted against the puzzle. Keyboard: Shift+C.' },
-  { key: 'hintNeedsHold', title: 'Hint needs a hold', detail: 'So is a hint. Keyboard: Shift+H.' },
-  {
-    key: 'marksNeedsHold',
-    title: 'Marks needs a hold',
-    detail: 'Otherwise one stray tap pencils in the whole board. M on a keyboard always fills them.',
-  },
-  { key: 'clearNeedsHold', title: 'Clear needs a hold', detail: 'Guards the button against a mis-tap. Delete and Backspace always clear.' },
-  {
-    key: 'undoNeedsHold',
-    title: 'Undo needs a hold',
-    detail: 'Undo and Redo both, so a stray tap cannot unpick a move. Z and Y on a keyboard always work.',
-  },
-  { key: 'highlightRuns', title: 'Highlight the runs', detail: 'Tints the across and down runs through the cell you are on.' },
-  { key: 'highlightSameDigit', title: 'Highlight matching digits', detail: 'Tints other cells holding the same digit.' },
-  {
-    key: 'showCombos',
-    title: 'Leave the table up',
-    detail: 'The combination table stays open as you move about — Table opens and folds it either way.',
-  },
-  { key: 'showTimer', title: 'Show the clock', detail: 'The clock keeps running either way. Tap it to hide it mid-puzzle.' },
-  { key: 'keepAwake', title: 'Keep the screen on', detail: 'Stops the phone dimming and locking while a puzzle is open.' },
+  { key: 'instantCheck', title: 'Flag broken runs at once', detail: 'A repeat or an overshoot, without waiting for Check.' },
+  { key: 'showCombos', title: 'Leave the table up', detail: 'The combination table stays open as you move about.' },
+  { key: 'showTimer', title: 'Show the timer', detail: 'The clock keeps running either way.' },
+  { key: 'keepAwake', title: 'Keep the screen awake', detail: 'While a puzzle is open.' },
   {
     key: 'fireworks',
     title: 'Fireworks when solved',
-    detail: 'About eight seconds of them above a dojo when the last digit goes in. Never shown when the device asks for reduced motion.',
+    detail: 'A few seconds of them above a dojo, unless the device asks for less motion.',
   },
+];
+
+/** The guarded tools, in the order they sit on the bar. */
+const HOLDS: { key: BooleanSetting; label: string }[] = [
+  { key: 'clearNeedsHold', label: 'Clear' },
+  { key: 'checkNeedsHold', label: 'Check' },
+  { key: 'hintNeedsHold', label: 'Hint' },
+  { key: 'undoNeedsHold', label: 'Undo' },
+  { key: 'marksNeedsHold', label: 'Marks' },
+];
+
+const HIGHLIGHTS: { key: BooleanSetting; label: string }[] = [
+  { key: 'highlightRuns', label: 'Runs' },
+  { key: 'highlightSameDigit', label: 'Same digit' },
 ];
 
 const KEYPAD_SIDES: { value: KeypadSide; label: string }[] = [
@@ -105,6 +95,33 @@ function picker<T extends string>(
   };
   draw();
   return tabs;
+}
+
+/**
+ * Switches that belong together, as one row of buttons rather than a row
+ * apiece: five ways to guard a tool, two things to tint. They are built like
+ * the pickers above and are not pickers — any number can be on at once — so
+ * each button says `aria-pressed` for itself instead of claiming to be the
+ * one choice made.
+ */
+function switchGroup(app: AppContext, items: { key: BooleanSetting; label: string }[], after: () => void): HTMLElement {
+  const group = el('div', { class: 'tabs' });
+  const draw = (): void => {
+    clear(group);
+    for (const item of items) {
+      const on = Boolean(app.settings[item.key]);
+      const button = el('button', { class: on ? 'on' : '', type: 'button', 'aria-pressed': String(on), text: item.label });
+      button.addEventListener('click', () => {
+        app.settings[item.key] = !app.settings[item.key];
+        saveSettings(app.settings);
+        draw();
+        after();
+      });
+      group.append(button);
+    }
+  };
+  draw();
+  return group;
 }
 
 /**
@@ -221,7 +238,7 @@ export function openSettings(app: AppContext): void {
    */
   const themeRow = stacked(
     'Theme',
-    'Day is warm stock and navy ink; Night the same board in navy, the page deeper than the board laid on it; High contrast is pure black, colour-blind safe. The moon on the bar swaps between day and whichever of the two dark ones you last chose here.',
+    'The moon on the bar swaps between day and whichever dark one you chose here.',
     picker(
       THEMES,
       () => app.settings.theme,
@@ -231,13 +248,13 @@ export function openSettings(app: AppContext): void {
 
   const backgroundRow = stacked(
     'Background',
-    'Behind every screen. The patterns are drawn by the game; a photo of your own is shrunk to fit and stays on this device.',
+    'Behind every screen. Your own photo stays on this device.',
     backgroundPicker(app),
   );
 
   const keypadRow = stacked(
     'Keypad side',
-    'Right puts the digits under a right thumb, with the tools across from them. In landscape and on a desktop they swap inside the panel beside the board.',
+    'Which side the digits sit on, with the tools across from them.',
     picker(
       KEYPAD_SIDES,
       () => app.settings.keypadSide,
@@ -249,17 +266,6 @@ export function openSettings(app: AppContext): void {
     ),
   );
 
-  /*
-   * The show a solved puzzle gets, played now: for deciding whether to keep
-   * the switch above it on, and for seeing it at all without solving one.
-   */
-  const preview = el('button', { type: 'button', text: 'Show me' });
-  preview.addEventListener('click', () => previewFireworks());
-  const fireworksRow = stacked(
-    'See the fireworks',
-    'The show a solved puzzle gets, without solving one. From the menu or a puzzle, F on a keyboard does the same.',
-    el('div', { class: 'tabs' }, preview),
-  );
 
   /*
    * The house switch: a square track framed in ink, a square knob that slides
@@ -292,6 +298,49 @@ export function openSettings(app: AppContext): void {
     return row;
   };
 
+  /*
+   * Fireworks keeps its switch and the show itself in one row, since whether
+   * to leave them on is a question best answered by watching them. This row
+   * is not itself the button, as the plain switches are, or the two buttons
+   * would be nested one inside the other.
+   */
+  const fireworksRow = (): HTMLElement => {
+    const toggle = TOGGLES.find((t) => t.key === 'fireworks');
+    if (!toggle) throw new Error('no such setting: fireworks');
+    const preview = el('button', { class: 'beside', type: 'button', text: 'Show me' });
+    preview.addEventListener('click', () => previewFireworks());
+    const knob = el('button', { class: 'switch', type: 'button', role: 'switch', 'aria-label': toggle.title });
+    const paint = (): void => {
+      knob.classList.toggle('on', app.settings.fireworks);
+      knob.setAttribute('aria-checked', String(app.settings.fireworks));
+    };
+    knob.addEventListener('click', () => {
+      app.settings.fireworks = !app.settings.fireworks;
+      saveSettings(app.settings);
+      paint();
+    });
+    paint();
+    return el(
+      'div',
+      { class: 'setting' },
+      el('span', { class: 'label' }, toggle.title, el('small', { text: toggle.detail })),
+      preview,
+      knob,
+    );
+  };
+
+  const holdRow = stacked(
+    'Needs a hold',
+    'So a stray tap does nothing.',
+    switchGroup(app, HOLDS, () => app.refreshBoard()),
+  );
+
+  const highlightRow = stacked(
+    'Highlight',
+    'What is tinted as you move about the grid.',
+    switchGroup(app, HIGHLIGHTS, () => app.refreshBoard()),
+  );
+
   const rows = (keys: BooleanSetting[]): HTMLElement[] =>
     keys.map((key) => {
       const toggle = TOGGLES.find((t) => t.key === key);
@@ -305,7 +354,7 @@ export function openSettings(app: AppContext): void {
    */
   const poolRow = stacked(
     'Puzzles per belt',
-    'How many numbered grids each board and belt offers. The same number always makes the same grid, so a bigger pool is more puzzles, not different ones.',
+    'More adds new puzzles and keeps the ones you have.',
     picker(
       POOL_SIZES.map((n) => ({ value: String(n), label: n.toLocaleString('en-GB') })),
       () => String(app.settings.poolSize),
@@ -362,83 +411,9 @@ export function openSettings(app: AppContext): void {
     ),
   );
 
-  /*
-   * Moving house. What a browser keeps it keeps per address, so the games on
-   * one copy of Kakuro cannot be seen by the other and a move leaves them
-   * behind. The file above would do it, at the cost of a download, a file
-   * picker and two trips through Settings on a phone; this carries them in
-   * the link instead. Packed once, when the panel opens, so that the tap that
-   * follows is a plain navigation with nothing to wait for.
-   */
-  const elsewhere = otherCopies(window.location.href);
-  let packed: string | null = null;
-  let packTrouble: string | null = null;
-  if (elsewhere.length > 0) {
-    void packGames().then(
-      (text) => {
-        packed = text;
-      },
-      (error: unknown) => {
-        packTrouble = error instanceof Error ? error.message : 'Your games could not be put into a link.';
-      },
-    );
-  }
-
-  const withLink = (copy: Copy, go: (link: string) => void): void => {
-    if (packTrouble !== null) return toast(packTrouble);
-    if (packed === null) return toast('Still gathering your games. Try that again in a moment.');
-    try {
-      go(linkFor(copy, packed));
-    } catch (error) {
-      toast(error instanceof Error ? error.message : 'That link could not be made.');
-    }
-  };
-
-  const moveButtons = elsewhere.flatMap((copy) => {
-    const go = el('button', { type: 'button', text: `Open ${copy.name}` });
-    go.addEventListener('click', () =>
-      withLink(copy, (link) => {
-        void receptionAt(copy).then((reception) => {
-          if (reception === 'ready') return window.location.assign(link);
-          toast(
-            reception === 'missing'
-              ? `${copy.name} is not serving Kakuro yet, so your games have stayed here.`
-              : `${copy.name} could not be reached, so your games have stayed here.`,
-          );
-        });
-      }),
-    );
-
-    const copyIt = el('button', {
-      type: 'button',
-      text: elsewhere.length > 1 ? `Copy ${copy.name} link` : 'Copy link',
-    });
-    copyIt.addEventListener('click', () =>
-      withLink(copy, (link) => {
-        void navigator.clipboard?.writeText(link).then(
-          () => toast('Link copied. Opening it anywhere brings your games with it.'),
-          () => toast('The link could not be copied.'),
-        );
-      }),
-    );
-    return [go, copyIt];
-  });
-
-  const moveRow =
-    moveButtons.length === 0
-      ? null
-      : stacked(
-          'Move your games',
-          `Kakuro is served from more than one address, and a browser keeps your games under the one you played them at. ` +
-            `This carries your history, settings and unfinished games over to ${elsewhere.map((copy) => copy.name).join(' or ')} ` +
-            'inside the link itself, so there is no file to find. What rides after the # is never sent to a server, and the ' +
-            'background photo stays on this device.',
-          el('div', { class: 'tabs wrapped' }, ...moveButtons),
-        );
-
   const dataRow = stacked(
     'Your data',
-    'History, settings and unfinished games as a file you keep. The background photo stays on this device.',
+    'History, settings and unfinished games as a file you keep, apart from the background photo.',
     el('div', { class: 'tabs' }, exportData, importData, file),
   );
 
@@ -446,24 +421,18 @@ export function openSettings(app: AppContext): void {
   update.addEventListener('click', () => void askForUpdate(update));
   const updateRow = stacked(
     'This app',
-    `${buildStamp()}. Added to a home screen it keeps its own copy and quietly replaces it ` +
-      'when a new one is published. This asks now, and restarts the app if there is one.',
+    `${buildStamp()}. This asks the site now, and restarts the app if there is a new version.`,
     el('div', { class: 'tabs' }, update),
   );
 
-  const gameRows = [
-    poolRow,
-    ...rows(['allowSingleMark', 'autoRemoveMarks', 'instantCheck', 'checkNeedsHold', 'hintNeedsHold', 'marksNeedsHold', 'clearNeedsHold', 'undoNeedsHold']),
-    dataRow,
-    ...(moveRow ? [moveRow] : []),
-    updateRow,
-  ];
+  const gameRows = [poolRow, ...rows(['allowSingleMark', 'autoRemoveMarks', 'instantCheck']), holdRow, dataRow, updateRow];
   const displayRows = [
     themeRow,
     backgroundRow,
     keypadRow,
-    ...rows(['highlightRuns', 'highlightSameDigit', 'showCombos', 'showTimer', 'keepAwake', 'fireworks']),
-    fireworksRow,
+    highlightRow,
+    ...rows(['showCombos', 'showTimer', 'keepAwake']),
+    fireworksRow(),
   ];
 
   let section: 'game' | 'display' = 'game';

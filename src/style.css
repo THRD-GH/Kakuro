@@ -1738,6 +1738,22 @@ p {
   background: var(--panel);
 }
 
+/*
+ * Fireworks has the switch and the show in one row, so there the switch is a
+ * button of its own rather than the whole row, and the button beside it takes
+ * the width of what it says instead of a share of the row.
+ */
+button.switch {
+  padding: 0;
+}
+
+.setting .beside {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.82rem;
+  background: var(--panel-2);
+}
+
 /* The background picker: the images themselves, the chosen one in coral. */
 .bg-grid {
   display: grid;

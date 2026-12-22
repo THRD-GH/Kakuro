@@ -162,8 +162,11 @@ function write(key: string, value: unknown): void {
 
 // ------------------------------------------------------------------ settings
 
+const isDarkTheme = (theme: unknown): theme is DarkTheme => theme === 'night' || theme === 'contrast';
+
 export function loadSettings(): Settings {
-  const stored = { ...DEFAULT_SETTINGS, ...read<Partial<Settings>>(KEY.settings, {}) };
+  const saved = read<Partial<Settings>>(KEY.settings, {});
+  const stored = { ...DEFAULT_SETTINGS, ...saved };
   // A board that is no longer offered would leave the menu with nothing
   // selected and the level rows counting a pool that does not exist.
   if (!isSize(stored.size)) stored.size = DEFAULT_SETTINGS.size;
@@ -176,9 +179,18 @@ export function loadSettings(): Settings {
   // count to a million, or to nothing.
   if (!(POOL_SIZES as readonly number[]).includes(stored.poolSize)) stored.poolSize = DEFAULT_SETTINGS.poolSize;
   if (stored.keypadSide !== 'left' && stored.keypadSide !== 'right') stored.keypadSide = DEFAULT_SETTINGS.keypadSide;
-  // An edited store could otherwise leave the toggle on the bar offering a
-  // theme that does not exist, or offering day while day is already on.
-  if (stored.darkTheme !== 'night' && stored.darkTheme !== 'contrast') stored.darkTheme = DEFAULT_SETTINGS.darkTheme;
+  /*
+   * An edited store could otherwise leave the toggle on the bar offering a
+   * theme that does not exist, or offering day while day is already on.
+   *
+   * A store written before the toggle existed has no dark theme in it at all,
+   * and the one to come back to is the one already on the screen. Filling in
+   * Night there spent a choice somebody had made: a player on High contrast
+   * tapped the moon for day, tapped it again, and was given Night.
+   */
+  if (!isDarkTheme(saved.darkTheme)) {
+    stored.darkTheme = isDarkTheme(stored.theme) ? stored.theme : DEFAULT_SETTINGS.darkTheme;
+  }
   return stored;
 }
 

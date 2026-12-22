@@ -272,6 +272,29 @@ test('the game in progress that was saved later is the one kept', () => {
   assert.equal(table[6], 500);
 });
 
+/*
+ * The case that bit the hub: solved here, still half done there, and every
+ * launch of the old app offered to resume a puzzle that was already won.
+ */
+test('a half-done copy of a puzzle solved here is not offered as a game to resume', () => {
+  store.clear();
+  saveHistory({ '9-1-4': { finished: true, bestMs: 61_000 } });
+  const brought = mergeBackup(backupOf({ '9-1-4': { finished: false, startedAt: 10 } }, [aSave(4, 9_000)]));
+
+  assert.equal(brought.saves, 0);
+  assert.deepEqual(unfinishedSaves(), [], 'a solved puzzle did not come back as an open game');
+  assert.equal(loadHistory()['9-1-4']?.finished, true);
+});
+
+test('a puzzle put back in the pool here does take an arriving game in progress', () => {
+  store.clear();
+  saveHistory({ '9-1-4': { finished: true, released: true, bestMs: 61_000 } });
+  const brought = mergeBackup(backupOf({ '9-1-4': { finished: true, released: true } }, [aSave(4, 9_000)]));
+
+  assert.equal(brought.saves, 1, 'back in the pool means a game in progress is the point');
+  assert.equal(unfinishedSaves().length, 1);
+});
+
 test('a device with a look of its own keeps it, a fresh one takes what arrives', () => {
   store.clear();
   mergeBackup(backupOf({}, [], { theme: 'night', keypadSide: 'right' }));

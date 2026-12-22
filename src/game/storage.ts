@@ -723,6 +723,17 @@ export function mergeBackup(raw: unknown): Restored {
     const id = filedAs(save);
     if (!id) continue;
     const key = formatPuzzleId(id);
+    /*
+     * A puzzle solved on either side is solved, and solving one here throws
+     * its half-done board away. A copy of that board, still sitting on the
+     * address this link came from, is not a game to resume: taking it would
+     * stand a finished puzzle back up in the menu as something still open,
+     * and on a phone that still has the old app installed it would do it
+     * again on every launch. Unless it has been put back in the pool here,
+     * where a game in progress is the whole point of putting it back.
+     */
+    const record = history[key];
+    if (record?.finished && record.released !== true) continue;
     const mine = table[key];
     // The one put down later is the one still being played.
     if (mine && (mine.savedAt ?? 0) >= (save.savedAt ?? 0)) continue;

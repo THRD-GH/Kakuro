@@ -420,6 +420,20 @@ a tab already at that address changes only the fragment, which is no fresh
 start, so that is watched for too. A full device packs to a few thousand
 characters; the day one does not, it says so and sends you to the file.
 
+Games that arrive in a link are **added** to what is on the device rather
+than put in its place. Import replaces, which is the right answer for a file
+somebody picked in Settings: they chose that file over what they had, with a
+dialog in front of them saying so. A link is not that. It can be months old,
+followed from a bookmark long after the games here became the newer ones. So a
+puzzle finished on either side stays finished, the better time is the one
+kept, with the hints, the checks and the date of the run that set it, and a
+game in progress is whichever was saved later. Whether a puzzle has been put
+back in the pool is left as this device has it, that being a choice someone
+made here. Only a device with no look of its own takes the theme, keypad side
+and background that arrive. The question is asked of the device as it was when
+the page opened, since a link that names a puzzle opens it on the way up and
+writes a history entry doing so.
+
 The other address is asked whether it is serving before anything moves, since
 being right about an address is not the same as the game being at it: both
 copies answer a cross-origin request, so a tap that would have landed on

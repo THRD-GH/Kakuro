@@ -7,11 +7,11 @@ import { clearGamesLink, gamesInLink, unpackGames } from './game/transfer.ts';
 import { keepScreenAwake } from './game/wakelock.ts';
 import {
   clearPuzzleLink,
-  importBackup,
   linkedPuzzle,
   loadHistory,
   loadSaveFor,
   loadSettings,
+  mergeBackup,
   saveSettings,
   saveFitsPuzzle,
   retireGeneratedPuzzles,
@@ -122,12 +122,24 @@ class App implements AppContext {
   }
 
   reload(): void {
+    this.absorb();
+    this.goMenu();
+  }
+
+  /**
+   * Everything read again from storage, with whatever is on screen left where
+   * it is: the menu redraws, a puzzle in progress does not. Games arriving in
+   * a link can land while a puzzle named by that same link is still being
+   * made, and going to the menu then would take the player off the grid they
+   * followed to get here.
+   */
+  absorb(): void {
     this.settings = loadSettings();
     this.history = loadHistory();
     this.applyTheme();
     this.applyKeypadSide();
     this.applyBackground();
-    this.goMenu();
+    this.refreshMenu();
   }
 
   goMenu(): void {
@@ -398,6 +410,11 @@ class App implements AppContext {
   }
 }
 
+/** Anything on this device worth carrying, or worth asking about. */
+function holdsGames(): boolean {
+  return Object.keys(loadHistory()).length > 0 || unfinishedSaves().length > 0;
+}
+
 /**
  * Games arriving from another copy of Kakuro.
  *
@@ -407,7 +424,7 @@ class App implements AppContext {
  * whole point when moving house and a shock when it is not, so a device with
  * games of its own is asked first.
  */
-async function acceptGames(app: App): Promise<void> {
+async function acceptGames(app: App, heldOnArrival?: boolean): Promise<void> {
   const carried = gamesInLink();
   if (!carried) return;
   clearGamesLink();
@@ -422,27 +439,38 @@ async function acceptGames(app: App): Promise<void> {
 
   const take = (): void => {
     try {
-      const brought = importBackup(backup);
-      app.reload();
-      toast(
-        brought.settingsOnly
-          ? 'Your settings came over. Those games were made by an older set of puzzles, so they stayed behind.'
-          : `Brought over ${many(brought.history, 'puzzle')} and ${many(brought.saves, 'game')}.`,
-      );
+      const brought = mergeBackup(backup);
+      app.absorb();
+      if (brought.settingsOnly) {
+        toast('Your settings came over. Those games were made by an older set of puzzles, so they stayed behind.');
+      } else if (brought.history === 0 && brought.saves === 0) {
+        toast('Those games are already here.');
+      } else {
+        toast(`Brought over ${many(brought.history, 'puzzle')} and ${many(brought.saves, 'game')}.`);
+      }
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Those games could not be brought over.');
     }
   };
 
-  if (Object.keys(loadHistory()).length === 0 && unfinishedSaves().length === 0) {
+  /*
+   * Asked of the device as it was when the page opened, rather than as it is
+   * by now: a link that names a puzzle opens it on the way up, and opening a
+   * puzzle writes a history entry, so a device that held nothing a moment ago
+   * holds a game by the time the ones in the link have been unpacked. Judged
+   * live, every shared link arrived asking its reader to approve adding games
+   * to the nothing they had. A link that turns up later, in a tab that has
+   * been played in since, is judged as it stands.
+   */
+  if (!(heldOnArrival ?? holdsGames())) {
     take();
     return;
   }
 
   confirmPanel(
-    'Bring the games in that link over?',
-    'The history, settings and unfinished games already on this device are replaced by the ones in the link.',
-    'Bring them over',
+    'Add the games in that link to this device?',
+    'They are put together with the games here: a puzzle finished on either side stays finished, the better time is the one kept, and nothing on this device is lost.',
+    'Add them',
     take,
   );
 }
@@ -456,12 +484,15 @@ async function acceptGames(app: App): Promise<void> {
  * storage was cleared from outside the app. The shell in index.html puts up a
  * plain page instead, with the error on it and a way out of it.
  */
+/** What this device was holding before the app wrote anything of its own. */
+const heldOnArrival = holdsGames();
+
 const root = document.querySelector<HTMLElement>('#app');
 if (root) {
   try {
     const app = new App(root);
     window.kakuroStarted = true;
-    void acceptGames(app);
+    void acceptGames(app, heldOnArrival);
     /*
      * A link pasted into a tab already at that address changes the fragment
      * and nothing else: no load, no start, and the games would sit in the bar

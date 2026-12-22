@@ -12,6 +12,7 @@ import {
   importBackup,
   loadHistory,
   loadSettings,
+  mergeBackup,
   nextTheme,
   poolStats,
   putSave,
@@ -171,6 +172,136 @@ test('a save table that is not a table at all leaves the menu standing', () => {
   store.clear();
   localStorage.setItem('kk:v1:save', JSON.stringify({ '9-1-1': null, '9-1-2': 4, '9-1-3': 'no' }));
   assert.deepEqual(unfinishedSaves(), []);
+});
+
+// ------------------------------------------------------------------ merging
+
+/** A backup of one device, in the shape a link carries. */
+function backupOf(
+  history: Record<string, unknown>,
+  saves: unknown[] = [],
+  settings: Record<string, unknown> = {},
+): unknown {
+  return {
+    app: 'kakuro',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    generator: GENERATOR_VERSION,
+    settings: { ...DEFAULT_SETTINGS, ...settings },
+    history,
+    saves,
+  };
+}
+
+function aSave(number: number, savedAt: number) {
+  const id = { size: 9 as const, level: 1 as const, number };
+  const puzzle = generatePuzzle(id);
+  return {
+    id,
+    puzzle,
+    values: new Array(81).fill(0),
+    marks: new Array(81).fill(0),
+    elapsedMs: savedAt,
+    hints: 0,
+    checks: 0,
+    savedAt,
+  };
+}
+
+/*
+ * A link can be months old and followed long after the games on this device
+ * became the newer ones, so what it carries is added rather than imposed.
+ */
+test('a better time arriving wins, and a worse one changes nothing', () => {
+  store.clear();
+  saveHistory({ '9-1-1': { finished: true, bestMs: 90_000, bestAt: 10, hints: 2, checks: 1 } });
+
+  const quicker = mergeBackup(backupOf({ '9-1-1': { finished: true, bestMs: 61_000, bestAt: 20, hints: 0, checks: 0 } }));
+  assert.equal(quicker.history, 1);
+  let entry = loadHistory()['9-1-1']!;
+  assert.equal(entry.bestMs, 61_000);
+  // The hints and checks belong to the run that set the time, not the puzzle.
+  assert.equal(entry.hints, 0);
+  assert.equal(entry.bestAt, 20);
+
+  const slower = mergeBackup(backupOf({ '9-1-1': { finished: true, bestMs: 99_000, bestAt: 30, hints: 9, checks: 9 } }));
+  assert.equal(slower.history, 0, 'nothing worth counting arrived');
+  entry = loadHistory()['9-1-1']!;
+  assert.equal(entry.bestMs, 61_000);
+  assert.equal(entry.hints, 0);
+});
+
+test('finished on either side stays finished, and new puzzles are added', () => {
+  store.clear();
+  saveHistory({ '9-1-1': { finished: false, startedAt: 500 } });
+  const brought = mergeBackup(
+    backupOf({
+      '9-1-1': { finished: true, bestMs: 70_000, startedAt: 900 },
+      '9-1-2': { finished: true, bestMs: 50_000 },
+    }),
+  );
+
+  assert.equal(brought.history, 2);
+  const history = loadHistory();
+  assert.equal(history['9-1-1']?.finished, true);
+  assert.equal(history['9-1-1']?.startedAt, 500, 'first opened is the earlier of the two');
+  assert.equal(history['9-1-2']?.bestMs, 50_000);
+});
+
+test('a puzzle put back in the pool here stays put back', () => {
+  store.clear();
+  saveHistory({ '9-1-1': { finished: true, released: true, bestMs: 80_000 } });
+  mergeBackup(backupOf({ '9-1-1': { finished: true, released: false, bestMs: 80_000 } }));
+  assert.equal(loadHistory()['9-1-1']?.released, true, 'a choice made on this device is not undone');
+});
+
+test('the game in progress that was saved later is the one kept', () => {
+  store.clear();
+  // Planted rather than put, since putSave stamps the moment it writes.
+  localStorage.setItem(
+    'kk:v1:save',
+    JSON.stringify({ '9-1-4': aSave(4, 2_000), '9-1-5': aSave(5, 1_000) }),
+  );
+
+  const brought = mergeBackup(backupOf({}, [aSave(4, 1_500), aSave(5, 3_000), aSave(6, 500)]));
+  // 4 arrived older and is refused; 5 arrived newer; 6 is new here.
+  assert.equal(brought.saves, 2);
+  const table = Object.fromEntries(unfinishedSaves().map((save) => [save.id.number, save.savedAt]));
+  assert.equal(table[4], 2_000, 'the older copy of 4 did not land on the newer one');
+  assert.equal(table[5], 3_000);
+  assert.equal(table[6], 500);
+});
+
+test('a device with a look of its own keeps it, a fresh one takes what arrives', () => {
+  store.clear();
+  mergeBackup(backupOf({}, [], { theme: 'night', keypadSide: 'right' }));
+  assert.equal(loadSettings().theme, 'night', 'nothing had been set here, so the link dressed it');
+
+  const mine = loadSettings();
+  mine.theme = 'contrast';
+  saveSettings(mine);
+  mergeBackup(backupOf({}, [], { theme: 'day', keypadSide: 'left' }));
+  assert.equal(loadSettings().theme, 'contrast', 'a theme chosen here is not changed by a link');
+});
+
+test('a link from an older generator brings nothing but its settings', () => {
+  store.clear();
+  const stale = backupOf({ '9-1-1': { finished: true } }) as { generator: number };
+  stale.generator = GENERATOR_VERSION + 1;
+  const brought = mergeBackup(stale);
+  assert.equal(brought.settingsOnly, true);
+  assert.deepEqual(Object.keys(loadHistory()), []);
+});
+
+test('a damaged link is refused whole, as a damaged file is', () => {
+  store.clear();
+  saveHistory({ '9-1-1': { finished: true } });
+  assert.throws(() => mergeBackup({ app: 'sudoku' }), /not a Kakuro backup/);
+  assert.throws(
+    () => mergeBackup(backupOf({}, [{ id: { size: 9, level: 1, number: 1 }, values: [], marks: [] }])),
+    /damaged saved game/,
+  );
+  assert.deepEqual(Object.keys(loadHistory()), ['9-1-1'], 'and nothing here was touched');
 });
 
 // ------------------------------------------------------------------ backups

@@ -601,10 +601,13 @@ export interface Restored {
 }
 
 /**
- * Restore a backup, replacing what is here. Checked in full before anything is
- * written, so a wrong or damaged file cannot leave storage half-overwritten.
+ * A backup read end to end before a word of it is believed.
+ *
+ * Checked in full here, so that nothing downstream writes half of one: a file
+ * from elsewhere is refused outright, since the player still has whatever
+ * they had before it.
  */
-export function importBackup(raw: unknown): Restored {
+function checkedBackup(raw: unknown): Partial<Backup> & { history: History; saves: SavedGame[] } {
   const data = raw as Partial<Backup> | null;
   if (!data || typeof data !== 'object' || data.app !== 'kakuro' || data.version !== 1) {
     throw new Error('That is not a Kakuro backup.');
@@ -614,12 +617,19 @@ export function importBackup(raw: unknown): Restored {
   }
   const saves = Array.isArray(data.saves) ? data.saves : [];
   for (const save of saves) {
-    // The same question the device's own store is asked, in the one place it
-    // was always asked: a file from elsewhere is refused outright, since the
-    // player still has whatever they had before it.
     const id = filedAs(save);
     if (!id || !wholeSave(save, id)) throw new Error('That backup has a damaged saved game.');
   }
+  return { ...data, history: data.history, saves };
+}
+
+/**
+ * Restore a backup, replacing what is here. Checked in full before anything is
+ * written, so a wrong or damaged file cannot leave storage half-overwritten.
+ */
+export function importBackup(raw: unknown): Restored {
+  const data = checkedBackup(raw);
+  const saves = data.saves;
 
   const settings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
   write(KEY.settings, settings);
@@ -636,6 +646,96 @@ export function importBackup(raw: unknown): Restored {
   write(KEY.history, data.history);
   write(KEY.save, table);
   return { history: Object.keys(data.history).length, saves: Object.keys(table).length, settingsOnly: false };
+}
+
+/**
+ * One puzzle's record on two devices, put together.
+ *
+ * Finished on either is finished. The better time is the one kept, and the
+ * hints, the checks and the date go with the run that set it, those being
+ * facts about that run rather than about the puzzle. First opened is the
+ * earlier of the two.
+ *
+ * Whether it has been put back in the pool is left as this device has it.
+ * That is a choice someone made here, about what they want dealt next, and
+ * games arriving from somewhere else do not get to make it again.
+ */
+function bestOf(mine: PuzzleRecord, theirs: PuzzleRecord): PuzzleRecord {
+  const times = [mine.bestMs, theirs.bestMs].filter((ms): ms is number => typeof ms === 'number');
+  const bestMs = times.length > 0 ? Math.min(...times) : undefined;
+  const best = bestMs !== undefined && theirs.bestMs === bestMs ? theirs : mine;
+  const opened = [mine.startedAt, theirs.startedAt].filter((at): at is number => typeof at === 'number');
+
+  return {
+    ...mine,
+    finished: mine.finished || theirs.finished,
+    startedAt: opened.length > 0 ? Math.min(...opened) : undefined,
+    bestMs,
+    bestAt: best.bestAt,
+    hints: best.hints,
+    checks: best.checks,
+  };
+}
+
+/** Whether this device has ever been given a look of its own. */
+function settingsAreUntouched(): boolean {
+  const stored = localStorage.getItem(KEY.settings);
+  if (stored === null) return true;
+  return JSON.stringify(loadSettings()) === JSON.stringify(DEFAULT_SETTINGS);
+}
+
+/**
+ * Games arriving from another address, added to what is here.
+ *
+ * Import replaces, which is the right answer for a file somebody picked in
+ * Settings: they chose that file over what they had, with a dialog in front
+ * of them saying so. A link is not that. It can be months old, followed from
+ * a bookmark or an old home screen long after the games on this device became
+ * the newer ones, and the games it carries are a copy of a device as it was
+ * the day the link was made.
+ *
+ * So the two are put together, and nothing that arrives can take away
+ * anything that is here. Only a device with no look of its own takes the one
+ * that arrives, a theme and a keypad side being the sort of thing somebody
+ * sets once and would not expect a link to change.
+ */
+export function mergeBackup(raw: unknown): Restored {
+  const data = checkedBackup(raw);
+
+  if (settingsAreUntouched() && data.settings) {
+    write(KEY.settings, { ...DEFAULT_SETTINGS, ...data.settings });
+  }
+  if (data.generator !== GENERATOR_VERSION) return { history: 0, saves: 0, settingsOnly: true };
+
+  const history = loadHistory();
+  let puzzles = 0;
+  for (const [key, theirs] of Object.entries(data.history)) {
+    const mine = history[key];
+    const merged = mine ? bestOf(mine, theirs) : theirs;
+    if (JSON.stringify(merged) !== JSON.stringify(mine)) puzzles += 1;
+    history[key] = merged;
+  }
+  saveHistory(history);
+
+  const table = loadSaves();
+  let games = 0;
+  for (const save of data.saves) {
+    const id = filedAs(save);
+    if (!id) continue;
+    const key = formatPuzzleId(id);
+    const mine = table[key];
+    // The one put down later is the one still being played.
+    if (mine && (mine.savedAt ?? 0) >= (save.savedAt ?? 0)) continue;
+    table[key] = { ...save, id };
+    games += 1;
+  }
+
+  const newest = Object.entries(table)
+    .sort(([, a], [, b]) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
+    .slice(0, MAX_SAVES);
+  write(KEY.save, Object.fromEntries(newest));
+
+  return { history: puzzles, saves: games, settingsOnly: false };
 }
 
 // --------------------------------------------------------------------- cache

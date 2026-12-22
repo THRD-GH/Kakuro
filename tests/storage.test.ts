@@ -12,6 +12,7 @@ import {
   importBackup,
   loadHistory,
   loadSettings,
+  arrivingGames,
   mergeBackup,
   nextTheme,
   poolStats,
@@ -295,6 +296,70 @@ test('a puzzle put back in the pool here does take an arriving game in progress'
   assert.equal(unfinishedSaves().length, 1);
 });
 
+test('the same link twice brings nothing the second time, and is not worth asking about', () => {
+  store.clear();
+  const link = backupOf({ '9-1-4': { finished: false, startedAt: 10 } }, [aSave(4, 5_000)]);
+
+  const first = mergeBackup(link);
+  assert.equal(first.saves, 1);
+  assert.equal(first.nothingNew, false);
+
+  const again = arrivingGames(link);
+  assert.equal(again.nothingNew, true, 'nothing in it this device has not been offered');
+  assert.equal(mergeBackup(link).saves, 0);
+});
+
+/*
+ * A game given up on and dropped from the resume list must not be handed back
+ * by the next visit to the address the link came from.
+ */
+test('a game dropped after it arrived does not come back', () => {
+  store.clear();
+  const link = backupOf({ '9-1-4': { finished: false } }, [aSave(4, 5_000)]);
+  mergeBackup(link);
+  assert.equal(unfinishedSaves().length, 1);
+
+  dropSave({ size: 9, level: 1, number: 4 });
+  mergeBackup(link);
+  assert.deepEqual(unfinishedSaves(), [], 'the player answered that one already');
+});
+
+/*
+ * Two devices do not share a clock, and opening a puzzle to look at it writes
+ * the board down again with today's date. Time at the board is what was
+ * earned.
+ */
+test('the copy with more play in it wins, whatever the stamps say', () => {
+  store.clear();
+  const played = aSave(4, 1_000);
+  played.elapsedMs = 500_000;
+  localStorage.setItem('kk:v1:save', JSON.stringify({ '9-1-4': played }));
+
+  // Stamped later, but barely played: a grid glanced at and left behind.
+  const glanced = aSave(4, 9_000_000);
+  glanced.elapsedMs = 45_000;
+  mergeBackup(backupOf({}, [glanced]));
+  assert.equal(unfinishedSaves()[0]?.elapsedMs, 500_000, 'a glance does not undo ten minutes');
+
+  // One genuinely played on does come over, stamped earlier or not.
+  store.clear();
+  localStorage.setItem('kk:v1:save', JSON.stringify({ '9-1-4': played }));
+  const carriedOn = aSave(4, 2_000);
+  carriedOn.elapsedMs = 900_000;
+  mergeBackup(backupOf({}, [carriedOn]));
+  assert.equal(unfinishedSaves()[0]?.elapsedMs, 900_000);
+});
+
+test('what a link holds can be read without taking it in', () => {
+  store.clear();
+  const link = backupOf({ '9-1-4': { finished: true, bestMs: 61_000 } }, [aSave(5, 5_000)]);
+
+  const looking = arrivingGames(link);
+  assert.deepEqual(looking, { history: 1, saves: 1, settingsOnly: false, nothingNew: false });
+  assert.deepEqual(Object.keys(loadHistory()), [], 'looking changed nothing');
+  assert.deepEqual(unfinishedSaves(), []);
+});
+
 test('a device with a look of its own keeps it, a fresh one takes what arrives', () => {
   store.clear();
   mergeBackup(backupOf({}, [], { theme: 'night', keypadSide: 'right' }));
@@ -344,7 +409,7 @@ test('a backup restores history, settings and unfinished games', () => {
 
   store.clear();
   const restored = importBackup(backup);
-  assert.deepEqual(restored, { history: 2, saves: 1, settingsOnly: false });
+  assert.deepEqual(restored, { history: 2, saves: 1, settingsOnly: false, nothingNew: false });
   assert.equal(loadSettings().theme, 'night');
   assert.equal(loadSettings().poolSize, 2500);
   assert.equal(loadHistory()['9-1-1']?.bestMs, 61000);

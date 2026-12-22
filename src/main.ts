@@ -22,6 +22,7 @@ import {
   loadHistory,
   loadSaveFor,
   loadSettings,
+  arrivingGames,
   markGamesHandedOver,
   mergeBackup,
   saveSettings,
@@ -527,6 +528,21 @@ async function acceptGames(app: App, heldOnArrival?: boolean): Promise<void> {
       toast(error instanceof Error ? error.message : 'Those games could not be brought over.');
     }
   };
+
+  /*
+   * A link that would change nothing is not worth a question. A device that
+   * still has the game installed at the address this came from opens one on
+   * every launch, and being asked each time whether to add games it already
+   * has is a question with one answer.
+   */
+  try {
+    if (arrivingGames(backup).nothingNew) {
+      toast('Those games are already here.');
+      return;
+    }
+  } catch {
+    // Whatever is wrong with it, take() will say so properly.
+  }
 
   /*
    * Asked of the device as it was when the page opened, rather than as it is

@@ -435,7 +435,9 @@ device has it, that being a choice someone made here, and a puzzle put back
 does take an arriving game in progress. Only a device with no look of its own takes the theme, keypad side
 and background that arrive. The question is asked of the device as it was when
 the page opened, since a link that names a puzzle opens it on the way up and
-writes a history entry doing so.
+writes a history entry doing so, and it is not asked at all when the link
+would change nothing: a device that still has the game installed at the old
+address opens one on every launch.
 
 Since 22 December the game lives at `dandoku.com/kakuro/`, and
 `thrd-gh.github.io/Kakuro/` is an address it has moved away from. A page

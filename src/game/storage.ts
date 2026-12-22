@@ -17,6 +17,7 @@ const KEY = {
   generator: 'kk:v1:generator',
   /** When this address handed its games to the one the game moved to. */
   moved: 'kk:v1:moved',
+  taken: 'kk:v1:taken',
 } as const;
 
 /**
@@ -622,6 +623,8 @@ export interface Restored {
   saves: number;
   /** True when the backup came from another generator and only its settings were taken. */
   settingsOnly: boolean;
+  /** True when nothing in it would change, or did change, anything here. */
+  nothingNew: boolean;
 }
 
 /**
@@ -658,7 +661,7 @@ export function importBackup(raw: unknown): Restored {
   const settings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
   write(KEY.settings, settings);
   if (data.generator !== GENERATOR_VERSION) {
-    return { history: 0, saves: 0, settingsOnly: true };
+    return { history: 0, saves: 0, settingsOnly: true, nothingNew: false };
   }
 
   const table: SaveTable = {};
@@ -669,7 +672,12 @@ export function importBackup(raw: unknown): Restored {
   }
   write(KEY.history, data.history);
   write(KEY.save, table);
-  return { history: Object.keys(data.history).length, saves: Object.keys(table).length, settingsOnly: false };
+  return {
+    history: Object.keys(data.history).length,
+    saves: Object.keys(table).length,
+    settingsOnly: false,
+    nothingNew: false,
+  };
 }
 
 /**
@@ -708,8 +716,8 @@ function settingsAreUntouched(): boolean {
   return JSON.stringify(loadSettings()) === JSON.stringify(DEFAULT_SETTINGS);
 }
 
-/**
- * Games arriving from another address, added to what is here.
+/*
+ * Games arriving from another address are added to what is here.
  *
  * Import replaces, which is the right answer for a file somebody picked in
  * Settings: they chose that file over what they had, with a dialog in front
@@ -723,13 +731,60 @@ function settingsAreUntouched(): boolean {
  * that arrives, a theme and a keypad side being the sort of thing somebody
  * sets once and would not expect a link to change.
  */
-export function mergeBackup(raw: unknown): Restored {
-  const data = checkedBackup(raw);
+interface Merge {
+  settings: Settings | null;
+  history: History;
+  saves: SaveTable;
+  puzzles: number;
+  games: number;
+  settingsOnly: boolean;
+  /** The newest moment stamped on any game in the link, taken or not. */
+  seen: number;
+}
 
-  if (settingsAreUntouched() && data.settings) {
-    write(KEY.settings, { ...DEFAULT_SETTINGS, ...data.settings });
+/**
+ * The newest game this device has ever been offered in a link.
+ *
+ * A link is a copy of another device, and opening the same one twice offers
+ * the same games twice. Once they have been offered, the player's answer to
+ * them stands: a game they took and then gave up on, or dropped from the
+ * resume list, is not a game to hand back on the next visit. Only something
+ * stamped later than anything seen before is news.
+ */
+function gamesSeenUpTo(): number {
+  const at = read<number>(KEY.taken, 0);
+  return typeof at === 'number' ? at : 0;
+}
+
+/**
+ * Which of two copies of one puzzle has more play in it.
+ *
+ * Not which was saved later. Two devices do not share a clock, and a board
+ * can be stamped afresh for having been looked at: opening a puzzle starts
+ * its timer, and leaving the page writes it down again, so a glance at an old
+ * grid gives it today's date. Time at the board is the thing that was
+ * actually earned, and the stamp only settles a tie.
+ */
+function furtherOn(mine: SavedGame, theirs: SavedGame): boolean {
+  const ours = mine.elapsedMs ?? 0;
+  const yours = theirs.elapsedMs ?? 0;
+  if (ours !== yours) return yours > ours;
+  return (theirs.savedAt ?? 0) > (mine.savedAt ?? 0);
+}
+
+/**
+ * What a link would make of this device, worked out without touching it, so
+ * that the same answer can be looked at before it is taken.
+ */
+function planMerge(data: ReturnType<typeof checkedBackup>): Merge {
+  // Null where the look would not change: a device with no look of its own
+  // takes the one that arrives, but a link carrying the same look as this
+  // device already has is not bringing anything.
+  const offered = settingsAreUntouched() && data.settings ? { ...DEFAULT_SETTINGS, ...data.settings } : null;
+  const settings = offered && JSON.stringify(offered) !== JSON.stringify(loadSettings()) ? offered : null;
+  if (data.generator !== GENERATOR_VERSION) {
+    return { settings, history: {}, saves: {}, puzzles: 0, games: 0, settingsOnly: true, seen: 0 };
   }
-  if (data.generator !== GENERATOR_VERSION) return { history: 0, saves: 0, settingsOnly: true };
 
   const history = loadHistory();
   let puzzles = 0;
@@ -739,14 +794,18 @@ export function mergeBackup(raw: unknown): Restored {
     if (JSON.stringify(merged) !== JSON.stringify(mine)) puzzles += 1;
     history[key] = merged;
   }
-  saveHistory(history);
 
   const table = loadSaves();
+  const already = gamesSeenUpTo();
+  let seen = already;
   let games = 0;
   for (const save of data.saves) {
     const id = filedAs(save);
     if (!id) continue;
     const key = formatPuzzleId(id);
+    seen = Math.max(seen, save.savedAt ?? 0);
+    // Offered before, and answered before.
+    if ((save.savedAt ?? 0) <= already) continue;
     /*
      * A puzzle solved on either side is solved, and solving one here throws
      * its half-done board away. A copy of that board, still sitting on the
@@ -759,8 +818,7 @@ export function mergeBackup(raw: unknown): Restored {
     const record = history[key];
     if (record?.finished && record.released !== true) continue;
     const mine = table[key];
-    // The one put down later is the one still being played.
-    if (mine && (mine.savedAt ?? 0) >= (save.savedAt ?? 0)) continue;
+    if (mine && !furtherOn(mine, save)) continue;
     table[key] = { ...save, id };
     games += 1;
   }
@@ -768,9 +826,55 @@ export function mergeBackup(raw: unknown): Restored {
   const newest = Object.entries(table)
     .sort(([, a], [, b]) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
     .slice(0, MAX_SAVES);
-  write(KEY.save, Object.fromEntries(newest));
 
-  return { history: puzzles, saves: games, settingsOnly: false };
+  return {
+    settings,
+    history,
+    saves: Object.fromEntries(newest),
+    puzzles,
+    games,
+    settingsOnly: false,
+    seen,
+  };
+}
+
+function totalled(plan: Merge): Restored {
+  return {
+    history: plan.puzzles,
+    saves: plan.games,
+    settingsOnly: plan.settingsOnly,
+    nothingNew: plan.puzzles === 0 && plan.games === 0 && plan.settings === null,
+  };
+}
+
+/**
+ * What a link holds for this device, answered without taking it in.
+ *
+ * A device that still has the game installed at the address a link came from
+ * opens one on every launch, and asking every time whether to add games it
+ * already has is a question with one answer. Asked of the same link twice,
+ * this says nothing is new the second time.
+ */
+export function arrivingGames(raw: unknown): Restored {
+  return totalled(planMerge(checkedBackup(raw)));
+}
+
+/**
+ * Games arriving from another address, taken in. The plan above, written
+ * down: history and games together, settings only on a device with no look
+ * of its own.
+ */
+export function mergeBackup(raw: unknown): Restored {
+  const plan = planMerge(checkedBackup(raw));
+  if (plan.settings) write(KEY.settings, plan.settings);
+  if (!plan.settingsOnly) {
+    saveHistory(plan.history);
+    write(KEY.save, plan.saves);
+    // Everything this link held counts as offered, whether it was taken or
+    // not, so that the same link cannot keep offering it.
+    if (plan.seen > 0) write(KEY.taken, plan.seen);
+  }
+  return totalled(plan);
 }
 
 // --------------------------------------------------------------------- cache

@@ -788,7 +788,7 @@ profiles a single grid.
 ## Commands
 
 - `npm run dev` — development server
-- `npm run build` — typecheck, build into `dist/`, regenerate `sw.js`
+- `npm run build` — check the kit files, typecheck, build into `dist/`, regenerate `sw.js`
 - `npm run verify` — generate across the board-and-level matrix and report what is reachable
 - `npm test` — fast checks of the ladder, pack encoding, and shared links
 - `npm run icons` — redraw `public/icons/`
@@ -800,6 +800,11 @@ profiles a single grid.
 - `src/ui/` — hand-built DOM, no framework
 - `tools/` — the pack builder, the verifier, the icon drawer, and the
   measurement scripts the level bands were set from
+- `tools/kit/` — what the DanDoku games share: the service worker and the
+  build stamp, taken from [dandoku-kit](https://github.com/THRD-GH/dandoku-kit)
+  at the version in `kit.lock.json`. Changed there and taken again, never
+  edited here; every build checks these files against the lock and stops if
+  one has moved
 
 A save is filed under its printed id, and that id has been through three
 formats: `level-Nnumber`, then with the board size in front of it, then with

@@ -15,12 +15,13 @@ type BooleanSetting = {
 interface Toggle {
   key: BooleanSetting;
   title: string;
-  detail: string;
+  /** Left out where the name says it: Fireworks when solved has its own show. */
+  detail?: string;
 }
 
 /*
- * One short line each. The screen is read while a puzzle waits behind it, and
- * the settings whose names say what they do say it once. What a hold is, and
+ * A short line where the name leaves something to say, and none where it does
+ * not: the screen is read while a puzzle waits behind it. What a hold is, and
  * which keys do what, is in How to play, which has room to explain.
  */
 const TOGGLES: Toggle[] = [
@@ -34,11 +35,7 @@ const TOGGLES: Toggle[] = [
   { key: 'showCombos', title: 'Leave the table up', detail: 'The combination table stays open as you move about.' },
   { key: 'showTimer', title: 'Show the timer', detail: 'The clock keeps running either way.' },
   { key: 'keepAwake', title: 'Keep the screen awake', detail: 'While a puzzle is open.' },
-  {
-    key: 'fireworks',
-    title: 'Fireworks when solved',
-    detail: 'A few seconds of them above a dojo, unless the device asks for less motion.',
-  },
+  { key: 'fireworks', title: 'Fireworks when solved' },
 ];
 
 /** The guarded tools, in the order they sit on the bar. */
@@ -220,6 +217,9 @@ function backgroundPicker(app: AppContext): HTMLElement {
   );
 }
 
+/** Nothing at all where a setting has no line, rather than an empty one. */
+const detailOf = (toggle: Toggle): HTMLElement | null => (toggle.detail ? el('small', { text: toggle.detail }) : null);
+
 /** A labelled row whose control sits underneath rather than beside it. */
 const stacked = (title: string, detail: string | null, control: HTMLElement): HTMLElement =>
   el(
@@ -238,7 +238,7 @@ export function openSettings(app: AppContext): void {
    */
   const themeRow = stacked(
     'Theme',
-    'The moon on the bar swaps between day and whichever dark one you chose here.',
+    'The moon on the bar gives the dark one you choose here.',
     picker(
       THEMES,
       () => app.settings.theme,
@@ -254,7 +254,7 @@ export function openSettings(app: AppContext): void {
 
   const keypadRow = stacked(
     'Keypad side',
-    'Which side the digits sit on, with the tools across from them.',
+    null,
     picker(
       KEYPAD_SIDES,
       () => app.settings.keypadSide,
@@ -279,7 +279,7 @@ export function openSettings(app: AppContext): void {
     const row = el(
       'button',
       { class: 'setting', type: 'button', role: 'switch' },
-      el('span', { class: 'label' }, toggle.title, el('small', { text: toggle.detail })),
+      el('span', { class: 'label' }, toggle.title, detailOf(toggle)),
       knob,
     );
     const paint = (): void => {
@@ -323,7 +323,7 @@ export function openSettings(app: AppContext): void {
     return el(
       'div',
       { class: 'setting' },
-      el('span', { class: 'label' }, toggle.title, el('small', { text: toggle.detail })),
+      el('span', { class: 'label' }, toggle.title, detailOf(toggle)),
       preview,
       knob,
     );
@@ -337,7 +337,7 @@ export function openSettings(app: AppContext): void {
 
   const highlightRow = stacked(
     'Highlight',
-    'What is tinted as you move about the grid.',
+    null,
     switchGroup(app, HIGHLIGHTS, () => app.refreshBoard()),
   );
 

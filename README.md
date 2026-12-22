@@ -337,7 +337,7 @@ puzzle that was already finished shows the panel without it, and leaving for
 the next puzzle stops a show that is still going.
 
 To see it without solving anything, Show me, beside the switch under Settings >
-Display, plays the show on a panel of its own, standing in for the Solved panel
+Display and standing in for a line of small print there, plays the show on a panel of its own, standing in for the Solved panel
 so the layout is the one a solve gets, with Again to run it once more.
 `F` on a keyboard does the same from the menu or a puzzle. It plays whether or
 not the switch is on, since seeing it is how to decide; on a device that asks
@@ -484,9 +484,12 @@ than taking a row each: **Needs a hold** carries Clear, Check, Hint, Undo and
 Marks, **Highlight** carries Runs and Same digit, and any number of either can
 be on at once, which is why they say `aria-pressed` for themselves instead of
 pretending to be a choice. Fireworks keeps its switch and **Show me** in one
-row. The small print under each name is one short line: the screen is read with
-a puzzle waiting behind it, and what a hold is, or which key does what, is in
-How to play, which has room to explain.
+row. The small print under each name is one short line where the name leaves
+something to say, and nothing at all where it does not: Theme, Background and
+the pool keep a line, Keypad side and Highlight have none, and Fireworks when
+solved has Show me instead. The screen is read with a puzzle waiting behind
+it, and what a hold is, or which key does what, is in How to play, which has
+room to explain.
 
 **Puzzles per belt**, first under Game, sets how many numbered grids each board
 and belt offers: 500, 1,000, 2,500 or 5,000, as killer-sudoku offers. Every grid

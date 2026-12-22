@@ -1663,6 +1663,17 @@ p {
   font-weight: 700;
 }
 
+/*
+ * In High contrast the accent is a hue for marking things, not a colour to
+ * write in: on the chosen button's own background it came to 4.1:1, under the
+ * 4.5 that text this size asks for. The white the rest of that theme is
+ * written in gives 9.5:1, and the accent still marks the button, as its
+ * border. Killer and Sudoku Variants do the same.
+ */
+:root[data-theme='contrast'] .tabs button.on {
+  color: var(--text);
+}
+
 .setting {
   width: 100%;
   display: flex;

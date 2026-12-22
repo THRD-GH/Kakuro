@@ -20,6 +20,7 @@ import {
   otherCopies,
   packGames,
   payloadInHash,
+  sentInHash,
   unpackGames,
 } from '../src/game/transfer.ts';
 
@@ -154,4 +155,15 @@ test('whatever was already in the fragment goes too', () => {
 
 test('games too big for an address stop the move rather than being dropped', () => {
   assert.throws(() => onwardsFrom(OLD[0]!.url, 'A'.repeat(200_001)), /Export a file/);
+});
+
+test('games sent on are marked as sent, and a link someone was given is not', () => {
+  const sent = new URL(onwardsFrom(OLD[0]!.url, '1z.AAA'));
+  assert.ok(sentInHash(sent.hash), 'the old address sent these');
+  assert.equal(payloadInHash(sent.hash), '1z.AAA');
+
+  // A link made to be handed to someone, who opens it because they chose to.
+  assert.ok(!sentInHash(new URL(linkFor(HOME, '1z.AAA')).hash));
+  // Nothing carried, nothing to mark.
+  assert.ok(!sentInHash(new URL(onwardsFrom(OLD[0]!.url, null)).hash));
 });

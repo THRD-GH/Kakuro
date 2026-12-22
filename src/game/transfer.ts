@@ -59,6 +59,14 @@ const PLAIN = '1';
 const SQUEEZED = '1z';
 
 /**
+ * Set on a link nobody chose to open: the old address sending a player on,
+ * rather than a link they were given and followed. The games are the same
+ * either way, and so is everything done with them; it decides only whether an
+ * arrival that brings nothing is worth remarking on.
+ */
+const SENT = 'sent';
+
+/**
  * A link long enough to be refused somewhere between the share sheet and the
  * address bar. Nothing a player can hold comes close: a full history and a
  * dozen part-finished grids squeeze to a few tens of thousands of characters.
@@ -154,7 +162,10 @@ export function onwardsFrom(here: string, carrying: string | null): string {
   to.search = from.search;
 
   const fragment = new URLSearchParams(from.hash.replace(/^#/, ''));
-  if (carrying !== null) fragment.set(KEY, carrying);
+  if (carrying !== null) {
+    fragment.set(KEY, carrying);
+    fragment.set(SENT, '1');
+  }
   const left = fragment.toString();
   to.hash = left === '' ? '' : `#${left}`;
 
@@ -196,6 +207,15 @@ export function gamesInLink(): string | null {
   return payloadInHash(window.location.hash);
 }
 
+/** Whether the games in the address were sent rather than asked for. */
+export function sentInHash(hash: string): boolean {
+  return new URLSearchParams(hash.replace(/^#/, '')).get(SENT) === '1';
+}
+
+export function wasSentOn(): boolean {
+  return sentInHash(window.location.hash);
+}
+
 /**
  * Taken out of the address before anything is done with it, so that a refresh
  * cannot bring the same games in twice and the games are not left sitting in
@@ -206,6 +226,7 @@ export function clearGamesLink(): void {
   const rest = new URLSearchParams(url.hash.replace(/^#/, ''));
   if (!rest.has(KEY)) return;
   rest.delete(KEY);
+  rest.delete(SENT);
   const left = rest.toString();
   url.hash = left ? `#${left}` : '';
   window.history.replaceState(null, '', url.toString());

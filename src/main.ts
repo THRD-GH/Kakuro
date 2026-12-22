@@ -13,6 +13,7 @@ import {
   payloadInHash,
   receptionAt,
   unpackGames,
+  wasSentOn,
 } from './game/transfer.ts';
 import { keepScreenAwake } from './game/wakelock.ts';
 import {
@@ -502,6 +503,7 @@ function holdsGames(): boolean {
 async function acceptGames(app: App, heldOnArrival?: boolean): Promise<void> {
   const carried = gamesInLink();
   if (!carried) return;
+  const sentOn = wasSentOn();
   clearGamesLink();
 
   let backup: unknown;
@@ -536,7 +538,14 @@ async function acceptGames(app: App, heldOnArrival?: boolean): Promise<void> {
    */
   try {
     if (arrivingGames(backup).nothingNew) {
-      toast('Those games are already here.');
+      /*
+       * A phone with the old app still installed is sent here every launch,
+       * and being told every launch that the games it just handed over are
+       * already here is a remark about plumbing. A link someone opened on
+       * purpose still gets its answer, since silence there reads as a link
+       * that did not work.
+       */
+      if (!sentOn) toast('Those games are already here.');
       return;
     }
   } catch {

@@ -17,13 +17,11 @@ import {
 import { keepScreenAwake } from './game/wakelock.ts';
 import {
   clearPuzzleLink,
-  gamesHandedOver,
   linkedPuzzle,
   loadHistory,
   loadSaveFor,
   loadSettings,
   arrivingGames,
-  markGamesHandedOver,
   mergeBackup,
   saveSettings,
   saveFitsPuzzle,
@@ -449,8 +447,11 @@ class App implements AppContext {
  * sent everybody on from home would send them in a circle. It asks the new
  * address first, so a phone that is offline, or out in the world with the
  * site unreachable, keeps the game it has rather than a page that will not
- * load: that is what the worker's cache is for. It carries the games once,
- * so a later visit cannot land on top of progress made since. And if they
+ * load: that is what the worker's cache is for. It carries them every time,
+ * a link being only ever a copy of this device, and the other end knowing
+ * better than this one what to make of it: a game played on here while there
+ * was no signal still travels on the next visit, and games declined at the
+ * other end are offered again rather than stranded. And if they
  * cannot be packed or would not fit in an address, nothing moves, because
  * staying is the only answer that does not strand them. And nothing adds to
  * the history of a page that is leaving, since the entry a puzzle screen arms
@@ -474,9 +475,7 @@ async function leaveOldAddress(here: string, app: App): Promise<void> {
 
   let onwards: string;
   try {
-    const carrying = !gamesHandedOver() && holdsGames() ? await packGames() : null;
-    onwards = onwardsFrom(here, carrying);
-    if (carrying !== null) markGamesHandedOver();
+    onwards = onwardsFrom(here, holdsGames() ? await packGames() : null);
   } catch {
     return stay();
   }

@@ -16,7 +16,6 @@ const KEY = {
   /** Which generator made the New puzzles this device is holding. */
   generator: 'kk:v1:generator',
   /** When this address handed its games to the one the game moved to. */
-  moved: 'kk:v1:moved',
   taken: 'kk:v1:taken',
 } as const;
 
@@ -584,28 +583,6 @@ export interface Backup {
 }
 
 /** Everything worth keeping, in one object. */
-/**
- * Whether the games kept under this address have already gone across to the
- * one the game moved to.
- *
- * Asked on the way out, so that a second visit to an old address carries
- * nothing: the copy at the new address has been played since, and the games
- * here are the older ones. Deliberately not part of a backup, being about
- * this address rather than about the player.
- *
- * It is set when the games are sent rather than when they land, which there
- * is no way to hear about across addresses. Someone who refuses them at the
- * other end therefore keeps what they refused, and is not asked again, which
- * is what refusing meant.
- */
-export function gamesHandedOver(): boolean {
-  return typeof read<string | null>(KEY.moved, null) === 'string';
-}
-
-export function markGamesHandedOver(): void {
-  write(KEY.moved, new Date().toISOString());
-}
-
 export function exportBackup(): Backup {
   return {
     app: 'kakuro',

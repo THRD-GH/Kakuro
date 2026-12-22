@@ -452,10 +452,13 @@ address that would only send them here again.
 It only runs where the game moved from, since the same build is published to
 both and a copy that sent everybody on from home would send them in a circle.
 It asks the new address first, so a phone with no signal keeps the game its
-worker has cached rather than a page that will not load. It carries the games
-once, recorded under `kk:v1:moved`, so a second visit cannot land on top of
-progress made since. And if they cannot be packed or would not fit, nothing
-moves at all, since staying is the only answer that does not strand them.
+worker has cached rather than a page that will not load. It carries the games every
+time, because a link is only ever a copy of this device and the new address
+knows better than this one what to make of it: a game played on here while
+there was no signal still travels on the next visit, and games someone
+declined at the other end are offered again rather than stranded. And if they
+cannot be packed or would not fit, nothing moves at all, since staying is the
+only answer that does not strand them.
 
 The other address is asked whether it is serving before anything moves, since
 being right about an address is not the same as the game being at it: both

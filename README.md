@@ -14,10 +14,14 @@ generated on the device, so there is no collection to download — the whole app
 is about 110 kB and works on a train from the first run.
 
 The worker looks for a new build each time the app comes back to the
-foreground, installs it in the background and takes over the page; the code
-already running stays as it is until something reloads it, so the notice for
-that says the version is *ready*, not that it has loaded — it arrives at the
-next launch.
+foreground, installs it in the background and takes over the page. The code
+already running stays as it is until something reloads it, so what comes up is
+a notice that a new version is *ready*, with Later and Reload, and it stays on
+screen until one of them is chosen. A new worker is not the same thing as an
+old page: opening the game after a deploy fetches the new page from the site
+and the worker follows it, so the notice is only shown once the page on the
+screen has been compared with the one the site is handing out and found to be
+behind.
 
 That is also why the check compares *pages* rather than asking the worker.
 Asked "is there anything newer than what you have installed?", a worker that
@@ -339,9 +343,10 @@ panel so the layout is the one a solve gets, with Again to run it once more.
 not the switch is on, since seeing it is how to decide; on a device that asks
 for reduced motion the panel says why there is nothing to see.
 
-`src/ui/fireworks.ts` is written to be lifted into the other DanDoku games as it
-is: no imports, no stylesheet, the dojo's colours from the house tokens every
-one of them defines, and the panel to stand on passed in.
+The show is `src/kit/fireworks.ts`, shared with the other DanDoku games: no
+imports, no stylesheet, the dojo's colours from the house tokens every one of
+them defines, and the panel to stand on passed in. It is changed in
+[dandoku-kit](https://github.com/THRD-GH/dandoku-kit), not here.
 
 ## Stats
 
@@ -800,11 +805,12 @@ profiles a single grid.
 - `src/ui/` — hand-built DOM, no framework
 - `tools/` — the pack builder, the verifier, the icon drawer, and the
   measurement scripts the level bands were set from
-- `tools/kit/` — what the DanDoku games share: the service worker and the
-  build stamp, taken from [dandoku-kit](https://github.com/THRD-GH/dandoku-kit)
-  at the version in `kit.lock.json`. Changed there and taken again, never
-  edited here; every build checks these files against the lock and stops if
-  one has moved
+- `src/kit/` and `tools/kit/` — what the DanDoku games share, taken from
+  [dandoku-kit](https://github.com/THRD-GH/dandoku-kit) at the version in
+  `kit.lock.json`: the page helpers, the new-version notice, the screen lock,
+  the backgrounds and the fireworks for the browser, the service worker and the
+  build stamp for the build. Changed there and taken again, never edited here;
+  every build checks these files against the lock and stops if one has moved
 
 A save is filed under its printed id, and that id has been through three
 formats: `level-Nnumber`, then with the board size in front of it, then with

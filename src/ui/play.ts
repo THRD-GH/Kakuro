@@ -6,7 +6,7 @@ import { Game } from '../game/state.ts';
 import type { SavedGame } from '../game/storage.ts';
 import { dropSave, puzzleLink, putSave, recordFinish, recordStart, saveSettings } from '../game/storage.ts';
 import type { AppContext } from './app-context.ts';
-import { fireworks } from './fireworks.ts';
+import { fireworks } from '../kit/fireworks.ts';
 import {
   backIcon,
   checkIcon,
@@ -25,7 +25,7 @@ import {
 import { Board } from './board.ts';
 import { CombosBar, dodgeSide, fillCandidates } from './combos.ts';
 import type { StripSide } from './combos.ts';
-import { clear, el, formatTime } from './dom.ts';
+import { clear, el, formatTime } from '../kit/dom.ts';
 import { DOUBLE_MS, bindPan, bindTap } from './pointer.ts';
 import { closeTopOverlay, confirmPanel, openOverlay, toast } from './overlay.ts';
 import { themeToggle } from './theme-toggle.ts';

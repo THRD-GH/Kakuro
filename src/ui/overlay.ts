@@ -1,4 +1,4 @@
-import { clear, el } from './dom.ts';
+import { clear, el } from '../kit/dom.ts';
 
 /**
  * Panels and toasts. Everything that covers the board goes through here, so

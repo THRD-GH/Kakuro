@@ -1,8 +1,9 @@
+import './kit/updates.css';
 import './style.css';
 import type { Level, PuzzleId, Size } from './core/types.ts';
 import { displayPuzzleId } from './core/types.ts';
 import { getPuzzle, prefetch } from './game/generate.ts';
-import { registerServiceWorker, setThemeColour } from './game/pwa.ts';
+import { registerServiceWorker } from './kit/updates.ts';
 import {
   HOME,
   clearGamesLink,
@@ -15,7 +16,7 @@ import {
   unpackGames,
   wasSentOn,
 } from './game/transfer.ts';
-import { keepScreenAwake } from './game/wakelock.ts';
+import { keepScreenAwake } from './kit/wakelock.ts';
 import {
   clearPuzzleLink,
   linkedPuzzle,
@@ -32,7 +33,7 @@ import {
 } from './game/storage.ts';
 import type { History, Settings, Theme } from './game/storage.ts';
 import type { AppContext } from './ui/app-context.ts';
-import { clear, el, many } from './ui/dom.ts';
+import { clear, el, many, setThemeColour } from './kit/dom.ts';
 import { openHelp } from './ui/help.ts';
 import { buildMenu } from './ui/menu.ts';
 import { closeAllOverlays, closeTopOverlay, confirmPanel, onOverlayClose, onOverlayOpen, overlaysOpen, toast } from './ui/overlay.ts';
@@ -608,10 +609,5 @@ if (root) {
   }
 }
 
-/*
- * The worker found a new version by itself and has taken the page over, but
- * the code already running is the code that started: it is ready, not loaded,
- * and saying otherwise sent players looking for a change that was not there
- * yet. Settings has a Check for updates that does restart the app.
- */
-registerServiceWorker(() => toast('A new version is ready. It loads next time you open the app.'));
+/* Kakuro's buttons are plain, so only the one that stands out needs a class. */
+registerServiceWorker({ reload: 'primary' });

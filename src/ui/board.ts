@@ -2,7 +2,7 @@ import { bit, digitsOf } from '../core/bits.ts';
 import type { Game } from '../game/state.ts';
 import type { Settings } from '../game/storage.ts';
 import type { Run } from '../core/types.ts';
-import { el } from './dom.ts';
+import { el } from '../kit/dom.ts';
 
 /**
  * The grid. Built once as a flat list of cells and then repainted in place —

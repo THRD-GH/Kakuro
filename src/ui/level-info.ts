@@ -1,7 +1,7 @@
 import { TECHNIQUE_BLURBS, TECHNIQUE_NAMES } from '../core/solver.ts';
 import type { Level } from '../core/types.ts';
 import { BELTS, belt } from './belt.ts';
-import { el } from './dom.ts';
+import { el } from '../kit/dom.ts';
 import { openOverlay } from './overlay.ts';
 
 type TechniqueKey = keyof typeof TECHNIQUE_NAMES;

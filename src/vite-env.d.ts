@@ -6,6 +6,3 @@ interface Window {
   /** The shell's safety net, defined inline in index.html. */
   kakuroRescue?: (why: string) => void;
 }
-
-declare const __BUILD_COMMIT__: string;
-declare const __BUILD_TIME__: string;

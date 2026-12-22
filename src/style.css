@@ -1511,7 +1511,8 @@ p {
 }
 
 /* Solid, as the house prints a primary: ink by day, cream by night. */
-.panel-foot .primary {
+.panel-foot .primary,
+.update-notice .primary {
   background: var(--primary-bg);
   border-color: var(--primary-bg);
   color: var(--primary-text);

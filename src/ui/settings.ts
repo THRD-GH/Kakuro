@@ -2,11 +2,11 @@ import type { KeypadSide, Settings, Theme } from '../game/storage.ts';
 import { POOL_SIZES, exportBackup, importBackup, saveSettings } from '../game/storage.ts';
 import type { Copy } from '../game/transfer.ts';
 import { linkFor, otherCopies, packGames, receptionAt } from '../game/transfer.ts';
-import { checkForUpdate, whenUpdateLands } from '../game/pwa.ts';
+import { checkForUpdate, whenUpdateLands } from '../kit/updates.ts';
 import type { AppContext } from './app-context.ts';
 import { BACKGROUNDS, customPhoto, forgetPhoto, keepPhoto } from './backgrounds.ts';
 import { previewFireworks } from './celebration.ts';
-import { buildStamp, clear, el, many } from './dom.ts';
+import { buildStamp, clear, el, many } from '../kit/dom.ts';
 import { confirmPanel, openOverlay, toast } from './overlay.ts';
 
 /** Only the on/off settings are switches. */

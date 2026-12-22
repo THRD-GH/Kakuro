@@ -13,7 +13,7 @@ import {
 } from '../game/storage.ts';
 import type { AppContext } from './app-context.ts';
 import { BELTS } from './belt.ts';
-import { clear, el, formatDate, formatTime } from './dom.ts';
+import { clear, el, formatDate, formatTime } from '../kit/dom.ts';
 import { backIcon } from './icons.ts';
 import { confirmPanel, toast } from './overlay.ts';
 import { bindTap } from './pointer.ts';

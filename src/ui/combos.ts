@@ -3,7 +3,7 @@ import { combosFor, dealableCombos, reach } from '../core/combos.ts';
 import type { Reach } from '../core/combos.ts';
 import type { Run } from '../core/types.ts';
 import type { Game } from '../game/state.ts';
-import { clear, el } from './dom.ts';
+import { clear, el } from '../kit/dom.ts';
 import { bindTap } from './pointer.ts';
 
 /**

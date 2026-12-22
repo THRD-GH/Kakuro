@@ -1,7 +1,7 @@
 import { nextTheme } from '../game/storage.ts';
 import type { Settings, Theme } from '../game/storage.ts';
 import type { AppContext } from './app-context.ts';
-import { clear, el } from './dom.ts';
+import { clear, el } from '../kit/dom.ts';
 import { moonIcon, sunIcon } from './icons.ts';
 
 /**

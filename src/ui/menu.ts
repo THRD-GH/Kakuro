@@ -4,7 +4,7 @@ import { finishedCount, unfinishedSaves } from '../game/storage.ts';
 import { openResumePicker } from './resume-picker.ts';
 import type { AppContext } from './app-context.ts';
 import { BELTS, belt } from './belt.ts';
-import { buildStamp, el } from './dom.ts';
+import { buildStamp, el } from '../kit/dom.ts';
 import { helpIcon, settingsIcon, statsIcon } from './icons.ts';
 import { themeToggle } from './theme-toggle.ts';
 import { openLevelInfo } from './level-info.ts';

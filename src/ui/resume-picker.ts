@@ -2,7 +2,7 @@ import { displayPuzzleId } from '../core/types.ts';
 import type { SavedGame } from '../game/storage.ts';
 import { dropSave, forgetPuzzle, saveHistory, unfinishedSaves } from '../game/storage.ts';
 import type { AppContext } from './app-context.ts';
-import { clear, el, formatDate, formatTime, timeAgo } from './dom.ts';
+import { clear, el, formatDate, formatTime, timeAgo } from '../kit/dom.ts';
 import { binIcon } from './icons.ts';
 import { closeTopOverlay, confirmPanel, openOverlay, toast } from './overlay.ts';
 

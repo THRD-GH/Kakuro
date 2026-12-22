@@ -485,11 +485,13 @@ Marks, **Highlight** carries Runs and Same digit, and any number of either can
 be on at once, which is why they say `aria-pressed` for themselves instead of
 pretending to be a choice. Fireworks keeps its switch and **Show me** in one
 row. The small print under each name is one short line where the name leaves
-something to say, and nothing at all where it does not: Theme, Background and
-the pool keep a line, Keypad side and Highlight have none, and Fireworks when
-solved has Show me instead. The screen is read with a puzzle waiting behind
-it, and what a hold is, or which key does what, is in How to play, which has
-room to explain.
+something to say, and nothing at all where it does not: Background, the pool
+and the tools that take a hold keep a line, Theme, Keypad side and Highlight
+have none, and Fireworks when solved has Show me instead. The screen is read
+with a puzzle waiting behind it, and what a hold is, or which key does what,
+is in How to play, which has room to explain. The moon on the bar comes back
+to whichever dark theme was last in use, which is what the other three games
+leave unsaid too: if it wants explaining, it wants explaining in all four.
 
 **Puzzles per belt**, first under Game, sets how many numbered grids each board
 and belt offers: 500, 1,000, 2,500 or 5,000, as killer-sudoku offers. Every grid

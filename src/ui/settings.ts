@@ -238,7 +238,7 @@ export function openSettings(app: AppContext): void {
    */
   const themeRow = stacked(
     'Theme',
-    'The moon on the bar gives the dark one you choose here.',
+    null,
     picker(
       THEMES,
       () => app.settings.theme,

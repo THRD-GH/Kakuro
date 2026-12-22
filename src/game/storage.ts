@@ -180,17 +180,22 @@ export function loadSettings(): Settings {
   if (!(POOL_SIZES as readonly number[]).includes(stored.poolSize)) stored.poolSize = DEFAULT_SETTINGS.poolSize;
   if (stored.keypadSide !== 'left' && stored.keypadSide !== 'right') stored.keypadSide = DEFAULT_SETTINGS.keypadSide;
   /*
-   * An edited store could otherwise leave the toggle on the bar offering a
-   * theme that does not exist, or offering day while day is already on.
+   * A dark theme on the screen is the dark theme the moon comes back to,
+   * whatever else the store says; in daylight, whatever dark theme the store
+   * names stands, and anything that is not one of ours is the default. An
+   * edited store could otherwise leave the toggle offering a theme that does
+   * not exist, or offering day while day is already on.
    *
-   * A store written before the toggle existed has no dark theme in it at all,
-   * and the one to come back to is the one already on the screen. Filling in
-   * Night there spent a choice somebody had made: a player on High contrast
-   * tapped the moon for day, tapped it again, and was given Night.
+   * Two stores say otherwise, and both are ordinary. One written before the
+   * toggle existed names no dark theme at all. One restored from such a
+   * backup is worse, since a restore writes every default beside what the
+   * file holds: it arrives on High contrast with night written next to it,
+   * and so does a device taking games over in a link. Believing either spends
+   * a choice somebody made — a player on High contrast taps the moon for day,
+   * taps it again, and is handed night.
    */
-  if (!isDarkTheme(saved.darkTheme)) {
-    stored.darkTheme = isDarkTheme(stored.theme) ? stored.theme : DEFAULT_SETTINGS.darkTheme;
-  }
+  if (isDarkTheme(stored.theme)) stored.darkTheme = stored.theme;
+  else if (!isDarkTheme(stored.darkTheme)) stored.darkTheme = DEFAULT_SETTINGS.darkTheme;
   return stored;
 }
 

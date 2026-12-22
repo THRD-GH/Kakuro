@@ -489,6 +489,28 @@ test('settings written before the toggle existed come back to the theme they are
 
   store.set('kk:v1:settings', JSON.stringify({ theme: 'day' }));
   assert.equal(loadSettings().darkTheme, 'night', 'in daylight there is nothing to go on but the default');
+
+  // A dark theme stored while the screen is in daylight is a real choice.
+  store.set('kk:v1:settings', JSON.stringify({ theme: 'day', darkTheme: 'contrast' }));
+  assert.equal(loadSettings().darkTheme, 'contrast');
+});
+
+test('a backup from before the toggle comes back in the theme it was taken in', () => {
+  seed();
+  const taken = JSON.parse(JSON.stringify(exportBackup())) as { settings: Record<string, unknown> };
+  // What such a file held: the theme, and nothing about a dark one.
+  taken.settings = { ...taken.settings, theme: 'contrast' };
+  delete taken.settings.darkTheme;
+
+  store.clear();
+  importBackup(taken);
+  const written = JSON.parse(store.get('kk:v1:settings') ?? '{}') as { darkTheme: string };
+  assert.equal(written.darkTheme, 'night', 'a restore writes every default beside what the file holds');
+
+  const settings = loadSettings();
+  assert.equal(settings.darkTheme, 'contrast', 'and High contrast is what is on the screen');
+  assert.equal(nextTheme(settings), 'day');
+  assert.equal(nextTheme({ ...settings, theme: 'day' }), 'contrast', 'not the night the restore wrote');
 });
 
 // -------------------------------------------------------------------- stats

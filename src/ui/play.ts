@@ -687,13 +687,27 @@ export class PlayScreen {
   }
 
   handleKey(e: KeyboardEvent): void {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
     // Paused, every key here is either playing blind or asking the puzzle a
     // question while the clock is stopped. The pause button is on screen and
     // lit; this screen has no key of its own for it.
     if (this.paused) return;
     // A letter is the same key whatever Caps Lock is doing.
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+    /*
+     * A key held with Ctrl, Alt or Cmd belongs to the browser, except undo and
+     * redo, which are the same three in all four DanDoku games: Ctrl+Z,
+     * Ctrl+Shift+Z and Ctrl+Y, with Cmd in place of Ctrl on a Mac. Z and Y on
+     * their own still do both, as Help says.
+     */
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      if (e.altKey || !(e.ctrlKey || e.metaKey)) return;
+      if (key === 'z' && !e.shiftKey) this.undo();
+      else if (key === 'y' || (key === 'z' && e.shiftKey)) this.redo();
+      else return;
+      e.preventDefault();
+      return;
+    }
 
     const digit = digitOf(e);
     if (digit > 0) {

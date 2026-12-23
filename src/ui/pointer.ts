@@ -53,14 +53,69 @@ const DRIFT_PX = 10;
  */
 const CLICK_AFTER_POINTER_MS = 1000;
 
+/** When a finger or a mouse last touched anything on the page. */
+let lastPointer = -Infinity;
+/** The control whose press has been dealt with, until the next press. */
+let dealtWith: HTMLElement | null = null;
+
+/** A finger's or a mouse's click. A key and a screen reader send 0 for `detail`. */
+const fromPointer = (e: MouseEvent): boolean =>
+  e.detail !== 0 && performance.now() - lastPointer < CLICK_AFTER_POINTER_MS;
+
+let watchingPage = false;
+
+/**
+ * The page's half of a tap: when a finger last touched anything, and what it
+ * pressed.
+ *
+ * A tap is delivered as the finger lifts, and the browser's click comes after
+ * that, to whatever is under the finger by then. Where the tap opened a puzzle
+ * or a panel, that is a button nobody has pressed: killer-sudoku and variants
+ * both set a tool off that way, by tapping a row where a tool came up under
+ * the finger as the screen changed. So the click that belongs to a tap already
+ * delivered stops here.
+ *
+ * Put on with the first control bound rather than when this file is read, so
+ * that the modules around it can still be read outside a browser, as the tests
+ * do.
+ */
+const watchPage = (): void => {
+  if (watchingPage) return;
+  watchingPage = true;
+  const early = { capture: true, passive: true };
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      lastPointer = performance.now();
+      dealtWith = null;
+    },
+    early,
+  );
+  window.addEventListener(
+    'pointerup',
+    () => {
+      lastPointer = performance.now();
+    },
+    early,
+  );
+  window.addEventListener(
+    'click',
+    (e) => {
+      if (dealtWith === null || !fromPointer(e) || dealtWith.contains(e.target as Node)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    true,
+  );
+};
+
 export function bindTap(node: HTMLElement, options: TapOptions): void {
+  watchPage();
   const holdMs = options.holdMs ?? HOLD_MS;
   let timer: number | undefined;
   let held = false;
   let start: { x: number; y: number } | null = null;
   let lastTapAt = 0;
-  /** When a finger or a mouse last touched this control. */
-  let lastPointer = -Infinity;
 
   const stopTimer = (): void => {
     if (timer !== undefined) window.clearTimeout(timer);
@@ -89,7 +144,6 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
 
   node.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    lastPointer = performance.now();
     held = false;
     start = { x: e.clientX, y: e.clientY };
     if (options.onHold) {
@@ -117,7 +171,7 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
   });
 
   node.addEventListener('pointerup', () => {
-    lastPointer = performance.now();
+    dealtWith = node;
     stopTimer();
     const pressed = start !== null;
     start = null;
@@ -142,8 +196,8 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
    * hold has no keyboard equivalent, and the tools that ask for one answer it
    * with their reminder.
    */
-  node.addEventListener('click', () => {
-    if (performance.now() - lastPointer < CLICK_AFTER_POINTER_MS) return;
+  node.addEventListener('click', (e) => {
+    if (fromPointer(e)) return;
     options.onTap?.();
   });
 

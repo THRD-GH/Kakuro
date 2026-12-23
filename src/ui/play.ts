@@ -30,6 +30,13 @@ import { DOUBLE_MS, bindPan, bindTap } from './pointer.ts';
 import { closeTopOverlay, confirmPanel, openOverlay, toast } from './overlay.ts';
 import { themeToggle } from './theme-toggle.ts';
 
+/**
+ * How long after the finishing press the Solved panel arrives. Longer than
+ * the double-tap window, so no press can still belong to the gesture that
+ * finished the puzzle by the time there is a button under it to land on.
+ */
+const WIN_PANEL_DELAY_MS = 480;
+
 export class PlayScreen {
   readonly node: HTMLElement;
 
@@ -125,6 +132,8 @@ export class PlayScreen {
   private ticker: number | null = null;
   private saveTimer: number | null = null;
   private finished = false;
+  /** The wait between the last digit and the Solved panel. */
+  private winTimer: number | null = null;
   /** Stops a fireworks show still running when the screen goes. */
   private stopFireworks: (() => void) | null = null;
 
@@ -135,6 +144,7 @@ export class PlayScreen {
 
     this.board = new Board(this.game, app.settings, (cell) => this.select(cell));
     this.combos = new CombosBar(this.game, (run, mask) => {
+      if (this.finished) return;
       this.game.pencilInto(run.cells, mask);
       this.afterEdit();
     });
@@ -586,6 +596,7 @@ export class PlayScreen {
 
   /** The cell a digit is going into, with the hint display cleared off it. */
   private target(): number {
+    if (this.finished) return -1;
     const cell = this.board.selection;
     if (cell < 0 || this.game.isClue(cell)) return -1;
     this.board.clearSpotlight();
@@ -612,6 +623,7 @@ export class PlayScreen {
   }
 
   private eraseCell(): void {
+    if (this.finished) return;
     const cell = this.board.selection;
     if (cell < 0) return;
     this.game.erase(cell);
@@ -619,11 +631,13 @@ export class PlayScreen {
   }
 
   private undo(): void {
+    if (this.finished) return;
     if (!this.game.undo()) return;
     this.afterEdit();
   }
 
   private redo(): void {
+    if (this.finished) return;
     if (!this.game.redo()) return;
     this.afterEdit();
   }
@@ -771,6 +785,7 @@ export class PlayScreen {
   // ------------------------------------------------------------ check & hint
 
   private check(): void {
+    if (this.finished) return;
     const wrong = this.game.wrongCells();
     this.game.checks++;
     if (wrong.length === 0) {
@@ -793,6 +808,7 @@ export class PlayScreen {
    * which clue was about to give something away.
    */
   private hint(): void {
+    if (this.finished) return;
     const wrong = this.game.wrongCells();
     if (wrong.length > 0) {
       for (const cell of wrong) this.game.flagged.add(cell);
@@ -902,6 +918,27 @@ export class PlayScreen {
     this.claim.textContent = `${technique} · ${this.game.puzzle.size}×${this.game.puzzle.size}`;
     this.claim.setAttribute('aria-live', 'polite');
 
+    /*
+     * Not under the finger. The last digit goes in on a press, and a panel
+     * that opened on that same press would open beneath the finger that made
+     * it, so the second half of a double-tap — which is how a digit is forced
+     * in here — would land on whichever button had just arrived there. The
+     * board is already finished and takes nothing more, so the wait costs the
+     * player nothing, and the full grid gets a beat on screen before the
+     * panel covers it.
+     */
+    if (!celebrate) {
+      this.openWinPanel(ms, technique, false);
+      return;
+    }
+    this.winTimer = window.setTimeout(() => {
+      this.winTimer = null;
+      if (!this.node.isConnected) return;
+      this.openWinPanel(ms, technique, true);
+    }, WIN_PANEL_DELAY_MS);
+  }
+
+  private openWinPanel(ms: number, technique: string, celebrate: boolean): void {
     const filed = this.game.id.level;
     const played = this.game.puzzle.difficulty;
     const summary =
@@ -977,6 +1014,7 @@ export class PlayScreen {
   }
 
   private fillMarks(): void {
+    if (this.finished) return;
     const candidates = fillCandidates(this.game);
     const changed = this.game.fillMarks((cell) => candidates[cell]);
     if (!changed) {
@@ -1052,6 +1090,8 @@ export class PlayScreen {
   }
 
   destroy(): void {
+    if (this.winTimer !== null) window.clearTimeout(this.winTimer);
+    this.winTimer = null;
     this.stopFireworks?.();
     this.stopFireworks = null;
     this.node.querySelector<HTMLElement>('.board-wrap')?.removeEventListener('scroll', this.onPaneScroll);

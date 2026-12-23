@@ -136,9 +136,16 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
     clear(rows);
     for (const { id, record } of played) {
       const state = !record.finished ? 'open' : record.released ? 'released' : 'solved';
+      /*
+       * A solved row is a button, because holding it puts the puzzle back in
+       * the pool and a div cannot be reached by Tab, pressed with Enter or
+       * announced as something to press. The rows that do nothing stay plain.
+       */
       const row = el(
-        'div',
-        { class: `stats-row ${state}` },
+        state === 'solved' ? 'button' : 'div',
+        state === 'solved'
+          ? { class: `stats-row ${state}`, type: 'button' }
+          : { class: `stats-row ${state}` },
         el('b', { text: displayPuzzleId(id) }),
         el('span', {
           class: 'stats-when',
@@ -151,17 +158,30 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
        * A solved puzzle is out of the pool. Holding its row puts it back, best
        * time and all — held rather than tapped, as killer-sudoku has it, so a
        * finger scrolling a long list does not release everything it brushes.
+       * A tap, or Enter, asks the question instead, since a hold is a gesture
+       * a keyboard and a screen reader have no way of making.
        */
       if (state === 'solved') {
+        const back = (): void => {
+          app.history = releasePuzzle(app.history, id);
+          saveHistory(app.history);
+          draw();
+          toast(`${displayPuzzleId(id)} is back in the pool.`);
+        };
         row.title = 'Hold to put it back in the pool';
+        row.setAttribute(
+          'aria-label',
+          `${displayPuzzleId(id)}, solved${record.bestMs === undefined ? '' : ` in ${formatTime(record.bestMs)}`}. Put it back in the pool.`,
+        );
         bindTap(row, {
-          onTap: () => toast('Hold a solved puzzle to put it back in the pool.'),
-          onHold: () => {
-            app.history = releasePuzzle(app.history, id);
-            saveHistory(app.history);
-            draw();
-            toast(`${displayPuzzleId(id)} is back in the pool.`);
-          },
+          onTap: () =>
+            confirmPanel(
+              `Put ${displayPuzzleId(id)} back in the pool?`,
+              'It counts as unplayed again, and its best time goes with it.',
+              'Put it back',
+              back,
+            ),
+          onHold: back,
           doubleTap: false,
         });
       }

@@ -2684,10 +2684,21 @@ body.has-bg .stats {
   font-variant-numeric: tabular-nums;
 }
 
-/* Solved and out of the pool, in the settled green the board uses; held, it goes back. */
+/*
+ * Solved and out of the pool, in the settled green the board uses; held, it
+ * goes back. This one is a button, so that Tab can reach it and Enter can ask
+ * the question, and it has to be told to look like the rows around it.
+ */
 .stats-row.solved {
   border-left-color: var(--met);
   cursor: pointer;
+  width: 100%;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
 }
 
 /* Back in the pool: the same green, dashed, as a line that has been let go. */

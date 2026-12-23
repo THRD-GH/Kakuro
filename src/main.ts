@@ -149,6 +149,7 @@ class App implements AppContext {
   }
 
   goMenu(): void {
+    this.ticket += 1;
     closeAllOverlays();
     this.play?.destroy();
     this.play = null;
@@ -167,6 +168,7 @@ class App implements AppContext {
    * promises to hand back.
    */
   goStats(level: Level): void {
+    this.ticket += 1;
     const from = this.play?.puzzleId ?? null;
     this.play?.flushSave();
     closeAllOverlays();
@@ -196,23 +198,38 @@ class App implements AppContext {
     openSettings(this);
   }
 
+  /**
+   * The puzzle the player is waiting for. A grid at the top belts can take
+   * half a minute to make, and the wait used to be impossible to call off:
+   * Back put the menu up, the worker finished anyway, and the puzzle opened
+   * over whatever was on screen and parked itself as an unfinished game. So
+   * each wait takes a number, everything that leads away takes the next one,
+   * and a puzzle whose number has passed is thrown away when it arrives.
+   */
+  private ticket = 0;
+
   playPuzzle(id: PuzzleId): void {
+    const mine = ++this.ticket;
     closeAllOverlays();
     this.onMenu = false;
     this.statsReturn = null;
     clear(this.root);
+    const cancel = el('button', { class: 'loading-cancel', type: 'button', text: 'Cancel' });
+    cancel.addEventListener('click', () => this.goMenu());
     this.root.append(
       el(
         'div',
         { class: 'loading' },
         el('div', { class: 'spinner', 'aria-hidden': 'true' }),
         el('p', { text: `Building ${displayPuzzleId(id)}…` }),
+        cancel,
       ),
     );
     this.syncGuard();
 
     void getPuzzle(id)
       .then((puzzle) => {
+        if (mine !== this.ticket) return;
         this.play?.destroy();
         const save = loadSaveFor(id);
         if (save && !saveFitsPuzzle(save, puzzle)) {
@@ -231,6 +248,8 @@ class App implements AppContext {
         this.queueNext(id.size, id.level, id.number);
       })
       .catch((error: unknown) => {
+        // Nobody is waiting for this one any more, so nothing to say about it.
+        if (mine !== this.ticket) return;
         toast(error instanceof Error ? error.message : 'That puzzle could not be opened');
         this.goMenu();
       });

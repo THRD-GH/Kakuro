@@ -1852,6 +1852,26 @@ p {
   font-size: 0.9rem;
 }
 
+/*
+ * A way out of a wait that can run to half a minute at the top belts. The
+ * system back works too, but on a desktop there is no such button on screen.
+ */
+.loading-cancel {
+  min-width: 7rem;
+  min-height: 2.5rem;
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.loading-cancel:hover {
+  border-color: var(--line-strong);
+}
+
 .spinner {
   width: 2rem;
   height: 2rem;

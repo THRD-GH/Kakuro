@@ -779,8 +779,12 @@ export class PlayScreen {
       case 'm':
         this.fillMarks();
         break;
+      // Z takes a move back and Shift+Z puts it forward again, as in the
+      // other three games, where Z held with Shift is the redo nearest to
+      // hand. Y does the same thing on its own.
       case 'z':
-        this.undo();
+        if (e.shiftKey) this.redo();
+        else this.undo();
         break;
       case 'y':
         this.redo();
@@ -1140,7 +1144,12 @@ export class PlayScreen {
     }
     const pushedOut = putSave(this.game.toSave());
     if (pushedOut) {
-      toast(`Only ${MAX_SAVES} unfinished games are kept. The oldest, ${displayPuzzleId(pushedOut)}, was removed.`);
+      // Twice as long as the ordinary word of what just happened: this one
+      // says a game is gone, and it is the only notice of it there will be.
+      toast(
+        `Only ${MAX_SAVES} unfinished games are kept. The oldest, ${displayPuzzleId(pushedOut)}, was removed.`,
+        6000,
+      );
     }
   }
 

@@ -1000,10 +1000,14 @@ export class PlayScreen {
       item('Fill in all pencil marks', 'Every candidate the clues still allow', () => this.fillMarks()),
       item('Share this puzzle', 'A link that opens this exact grid', () => this.share()),
       item('Restart', 'Empty the grid and start again', () =>
-        confirmPanel('Restart this puzzle?', 'Everything written in goes, and the clock keeps running.', 'Restart', () => {
-          this.game.restart();
-          this.afterEdit();
-        }),
+        confirmPanel(
+          'Restart this puzzle?',
+          this.finished
+            ? 'Everything written in goes, and the clock starts again from the beginning.'
+            : 'Everything written in goes, and the clock keeps running.',
+          'Restart',
+          () => this.restartPuzzle(),
+        ),
       ),
       item('Stats', 'Times, streaks and what is left, then back to this puzzle', () => this.app.goStats(this.game.id.level)),
       item('Settings', 'Theme, highlighting, guarded buttons', () => this.app.openSettings()),
@@ -1011,6 +1015,33 @@ export class PlayScreen {
     );
 
     openOverlay(body, { title: 'This puzzle', actions: [{ label: 'Close' }] });
+  }
+
+  /**
+   * Empty the grid and play the same puzzle again, whether it is half done or
+   * solved. After a solve the puzzle was left finished: nothing was saved, the
+   * clock stood still, and solving it again showed no panel. So a restart
+   * after a solve puts the screen back to a puzzle being played, with the
+   * clock from 00:00 and the claim back to the belt's stars, and the empty
+   * board is written at once rather than on the save timer, so leaving
+   * straight away shows the empty board next time rather than the old one.
+   */
+  private restartPuzzle(): void {
+    const solved = this.finished;
+    this.game.restart();
+    if (solved) {
+      this.finished = false;
+      this.game.resetClock();
+      this.claim.textContent = `${'★'.repeat(this.game.puzzle.difficulty)}${'☆'.repeat(6 - this.game.puzzle.difficulty)} · ${this.game.puzzle.size}×${this.game.puzzle.size}`;
+      this.claim.removeAttribute('aria-live');
+      this.app.applyWakeLock();
+    }
+    if (!this.paused) this.game.start();
+    this.board.clearSpotlight();
+    clear(this.hintNote);
+    this.afterEdit();
+    this.flushSave();
+    this.tick();
   }
 
   private fillMarks(): void {

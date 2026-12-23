@@ -234,11 +234,30 @@ export class Game {
     return changed;
   }
 
+  /**
+   * Empty the grid and play the puzzle again from nothing: no answers, no
+   * marks, no flags, nothing to undo, and the hints and checks it cost back
+   * to zero. Restart used to be one more move on the pile, so an undo
+   * straight afterwards brought the whole board back while the count of what
+   * it had cost stayed where it was. The four DanDoku games now all treat it
+   * as a fresh start of the same puzzle. The clock is the caller's: in the
+   * middle of a game it keeps running, as the question says it does, and a
+   * restart after a solve starts it again from 00:00.
+   */
   restart(): void {
-    this.remember();
     this.values.fill(0);
     this.marks.fill(0);
     this.flagged.clear();
+    this.past.length = 0;
+    this.future.length = 0;
+    this.hints = 0;
+    this.checks = 0;
+  }
+
+  /** Back to 00:00 and stopped, for a restart after the puzzle was solved. */
+  resetClock(): void {
+    this.elapsedMs = 0;
+    this.runningSince = null;
   }
 
   undo(): boolean {

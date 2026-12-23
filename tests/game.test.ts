@@ -173,14 +173,34 @@ test('the clock runs, pauses and does not go backwards', () => {
   assert.equal(game.time, paused, 'a paused clock must not keep counting');
 });
 
-test('restart empties the grid but can itself be undone', () => {
+test('restart empties the grid, the pile and what the puzzle has cost', () => {
   const game = newGame();
   const cell = firstAnswerCell();
   game.write(cell, puzzle.solution[cell], true);
+  game.toggleMark(cell, 3);
+  game.hints = 2;
+  game.checks = 1;
+
   game.restart();
   assert.ok(game.values.every((v) => v === 0));
+  assert.ok(game.marks.every((m) => m === 0));
+  assert.equal(game.hints, 0);
+  assert.equal(game.checks, 0);
+  assert.ok(!game.canUndo, 'a restart is a fresh start, not one more move to take back');
+  assert.ok(!game.canRedo);
+
   game.undo();
-  assert.equal(game.values[cell], puzzle.solution[cell], 'restart should be undoable like any other move');
+  assert.ok(game.values.every((v) => v === 0), 'undo after a restart brings nothing back');
+});
+
+test('the clock can be put back to nothing, for a restart after a solve', () => {
+  const game = newGame();
+  game.start();
+  game.pause();
+  game.elapsedMs = 90_000;
+  game.resetClock();
+  assert.equal(game.time, 0);
+  assert.ok(!game.running);
 });
 
 /*

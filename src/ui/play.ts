@@ -26,6 +26,7 @@ import { Board } from './board.ts';
 import { CombosBar, dodgeSide, fillCandidates } from './combos.ts';
 import type { StripSide } from './combos.ts';
 import { clear, el, formatTime } from '../kit/dom.ts';
+import { digitOf } from './keys.ts';
 import { DOUBLE_MS, bindPan, bindTap } from './pointer.ts';
 import { closeTopOverlay, confirmPanel, openOverlay, toast } from './overlay.ts';
 import { themeToggle } from './theme-toggle.ts';
@@ -679,14 +680,15 @@ export class PlayScreen {
     // question while the clock is stopped. The pause button is on screen and
     // lit; this screen has no key of its own for it.
     if (this.paused) return;
-    const key = e.key;
+    // A letter is the same key whatever Caps Lock is doing.
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
 
-    if (key >= '1' && key <= '9') {
+    const digit = digitOf(e);
+    if (digit > 0) {
       e.preventDefault();
       // A key held down repeats itself; a repeat is not a second press, and
       // taking each one as a toggle made the digit flicker in and out.
       if (e.repeat) return;
-      const digit = Number(key);
       if (e.shiftKey) {
         this.lastDigitKey = null;
         this.force(digit);
@@ -749,19 +751,17 @@ export class PlayScreen {
         this.eraseCell();
         break;
       case 'm':
-      case 'M':
         this.fillMarks();
         break;
       case 'z':
-      case 'Z':
         this.undo();
         break;
       case 'y':
-      case 'Y':
         this.redo();
         break;
+      // Held down, these two would spend a hint or a check on every repeat.
       case 'h':
-      case 'H':
+        if (e.repeat) break;
         if (this.app.settings.hintNeedsHold && !e.shiftKey) {
           toast('Hint needs Shift+H.');
           break;
@@ -769,7 +769,7 @@ export class PlayScreen {
         this.hint();
         break;
       case 'c':
-      case 'C':
+        if (e.repeat) break;
         if (this.app.settings.checkNeedsHold && !e.shiftKey) {
           toast('Check needs Shift+C.');
           break;

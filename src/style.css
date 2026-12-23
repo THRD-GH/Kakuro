@@ -1145,13 +1145,17 @@ p {
   margin-top: 0.1rem;
 }
 
-/* The clue, as it is written on the board: total above, direction below. */
+/* The clue, as it is written on the board: total above, direction below.
+   Over the board it is also the handle the strip is dragged by, so it is as
+   big as the chips beside it. */
 .combos-clue {
   flex: 0 0 auto;
   display: grid;
+  align-content: center;
   justify-items: center;
+  min-height: 2rem;
   line-height: 1;
-  padding: 0.15rem 0.35rem;
+  padding: 0.15rem 0.45rem;
   border-radius: var(--radius);
   background: var(--block);
   color: var(--block-ink);
@@ -1204,11 +1208,18 @@ p {
   min-width: 0;
 }
 
+/*
+ * A chip is tapped to pencil a combination in and held to rule it out, so it
+ * is a thing to press and is sized like one: two rows of them used to be 25px
+ * high, which is under the smallest a finger should be asked for.
+ */
 .combo {
   flex: 0 0 auto;
   display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
   gap: 0.1rem;
-  padding: 0.2rem 0.35rem;
+  padding: 0.2rem 0.45rem;
   border-radius: var(--radius);
   background: var(--k-face);
   border-color: var(--k-face-line);

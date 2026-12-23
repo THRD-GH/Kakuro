@@ -122,10 +122,19 @@ rather than removed, so the board does not jump as it goes. The keys stop with
 them: a digit, Clear or Undo would be playing blind, and Check or Hint would be
 answering a question about a board nobody can see.
 
-**Keypad side**, under Display, puts the digits on the right under a right
-thumb, with the tools across from them, as killer-sudoku offers it; left is
-where they have always been. Only the two blocks swap: 1 to 9 keeps its order
-and the tools keep their rows. **Undo**, in the Needs a hold row under Game, guards Undo
+Two rows under Display say where the keypad is, the same two in all four
+DanDoku games. **Keypad side in landscape** is which side of the board the
+whole column stands on where it stands beside it: in Kakuro that is any
+window with the room for it, as well as a phone held sideways, and right is
+where it has always been. **Keypad orientation** is which way round the
+digits and the tools are inside that column, which is what the single row
+called Keypad side used to do here: numbers left is where they have always
+been, and numbers right puts them under a right thumb with the tools across
+from them, as killer-sudoku offers it. Only the two blocks swap: 1 to 9 keeps
+its order and the tools keep their rows. Nothing moves by itself — a store
+written before the first of these settings existed, an imported backup and a
+device taking the games over in a link all arrive without it, and all of them
+play on with the column on the right. **Undo**, in the Needs a hold row under Game, guards Undo
 and Redo together, as killer-sudoku does — a stray Redo unpicks a move as
 surely as a stray Undo — and like Clear and Marks it leaves `Z` and `Y` alone.
 
@@ -438,8 +447,8 @@ a puzzle that is already solved is refused, since solving one here throws its
 board away and taking the old copy would stand a finished puzzle back up in
 the menu. Whether a puzzle has been put back in the pool is left as this
 device has it, that being a choice someone made here, and a puzzle put back
-does take an arriving game in progress. Only a device with no look of its own takes the theme, keypad side
-and background that arrive. The question is asked of the device as it was when
+does take an arriving game in progress. Only a device with no look of its own takes the theme, the keypad
+settings and the background that arrive. The question is asked of the device as it was when
 the page opened, since a link that names a puzzle opens it on the way up and
 writes a history entry doing so, and it is not asked at all when the link
 would change nothing: a device that still has the game installed at the old
@@ -485,8 +494,10 @@ Marks, **Highlight** carries Runs and Same digit, and any number of either can
 be on at once, which is why they say `aria-pressed` for themselves instead of
 pretending to be a choice. The small print under each name is one short line
 where the name leaves something to say, and nothing at all where it does not:
-Background, the pool and the tools that take a hold keep a line, Theme,
-Keypad side and Highlight have none. The screen is read
+Background, the pool, the tools that take a hold and the keypad's side in
+landscape keep a line — that last because the name says landscape and in
+Kakuro the keypad stands beside the board in any wide window — while Theme,
+Keypad orientation and Highlight have none. The screen is read
 with a puzzle waiting behind it, and what a hold is, or which key does what,
 is in How to play, which has room to explain. The moon on the bar comes back
 to whichever dark theme was last in use, which is what the other three games

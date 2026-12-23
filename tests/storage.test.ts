@@ -630,3 +630,24 @@ test('an empty record already in storage is read as though it were not there', (
   assert.deepEqual(Object.keys(loadHistory()), ['9-1-4']);
   assert.equal(totalStats(loadHistory(), 1).played, 1);
 });
+
+test('nobody’s keypad moves by itself: a store from before the setting plays on the right', () => {
+  store.clear();
+  // Everything a player had chosen, written before the keypad had a side of
+  // its own: the digits on the right, and no word about the column.
+  localStorage.setItem('kk:v1:settings', JSON.stringify({ theme: 'night', keypadSide: 'right', showTimer: false }));
+  const old = loadSettings();
+  assert.equal(old.landscapeSide, 'right', 'the column stays where it has always been');
+  assert.equal(old.keypadSide, 'right', 'and what they did choose is untouched');
+  assert.equal(old.theme, 'night');
+
+  // A hand-edited or damaged store says something that is not a side.
+  store.clear();
+  localStorage.setItem('kk:v1:settings', JSON.stringify({ landscapeSide: 'middle' }));
+  assert.equal(loadSettings().landscapeSide, 'right');
+
+  // And a side that was chosen is kept.
+  store.clear();
+  localStorage.setItem('kk:v1:settings', JSON.stringify({ landscapeSide: 'left' }));
+  assert.equal(loadSettings().landscapeSide, 'left');
+});

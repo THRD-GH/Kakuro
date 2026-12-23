@@ -42,6 +42,9 @@ export type DarkTheme = Exclude<Theme, 'day'>;
 /** Which side of the controls the digits sit on, as killer-sudoku names it. */
 export type KeypadSide = 'left' | 'right';
 
+/** Which side of the board the whole column stands on, where it stands beside it. */
+export type LandscapeSide = 'left' | 'right';
+
 export interface Settings {
   theme: Theme;
   /**
@@ -50,8 +53,19 @@ export interface Settings {
    * tap of it. Whichever dark theme was last in use, however it was chosen.
    */
   darkTheme: DarkTheme;
-  /** Which side the digits sit on, with the tools across from them. */
+  /**
+   * Which side the digits sit on, with the tools across from them. The
+   * orientation of the keypad, in the four games' shared wording, and not
+   * where the keypad itself stands: that is `landscapeSide`.
+   */
   keypadSide: KeypadSide;
+  /**
+   * Which side of the board the column stands on where it stands beside it:
+   * in Kakuro every wide window, and a phone held sideways. Right is where it
+   * has always been, so a store written before this setting existed, or
+   * brought over from the old address, plays on exactly as it did.
+   */
+  landscapeSide: LandscapeSide;
   /** The board last chosen on the menu, so it is still there next time. */
   size: Size;
   /** How many numbered grids each board and belt offers: one of POOL_SIZES. */
@@ -91,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'day',
   darkTheme: 'night',
   keypadSide: 'left',
+  landscapeSide: 'right',
   size: 12,
   poolSize: POOL_SIZE,
   highlightRuns: true,
@@ -176,6 +191,14 @@ export function loadSettings(): Settings {
   // count to a million, or to nothing.
   if (!(POOL_SIZES as readonly number[]).includes(stored.poolSize)) stored.poolSize = DEFAULT_SETTINGS.poolSize;
   if (stored.keypadSide !== 'left' && stored.keypadSide !== 'right') stored.keypadSide = DEFAULT_SETTINGS.keypadSide;
+  /*
+   * Nobody's keypad moves by itself. A store from before this setting, an
+   * imported backup and a device taking the games over in a link all arrive
+   * without the field, and all of them are playing with the column on the
+   * right, which is what the default says.
+   */
+  if (stored.landscapeSide !== 'left' && stored.landscapeSide !== 'right')
+    stored.landscapeSide = DEFAULT_SETTINGS.landscapeSide;
   /*
    * A dark theme on the screen is the dark theme the moon comes back to,
    * whatever else the store says; in daylight, whatever dark theme the store

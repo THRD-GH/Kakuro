@@ -1975,6 +1975,24 @@ p {
   }
 
   /*
+   * Keypad side: which side of the board the column stands on. Right is where
+   * it has always been; on the left it is under a left hand, with the board
+   * to the right of it. Only the two swap places — the board is the same size
+   * on either side, since the row is the same two tracks the other way round.
+   */
+  :root[data-beside='left'] .play {
+    grid-template-columns: 19rem minmax(0, 1fr);
+  }
+
+  :root[data-beside='left'] .board-area {
+    grid-column: 2;
+  }
+
+  :root[data-beside='left'] .side {
+    grid-column: 1;
+  }
+
+  /*
    * The second column is a real column now: the controls at the top and the
    * table under them, sharing the height with the board rather than leaving
    * five hundred pixels of nothing beside it.
@@ -2104,6 +2122,19 @@ p {
   .board-area {
     grid-column: 1;
     grid-row: 2;
+  }
+
+  /* Keypad side, on a phone held sideways: the column under either thumb. */
+  :root[data-beside='left'] .play {
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  }
+
+  :root[data-beside='left'] .board-area {
+    grid-column: 2;
+  }
+
+  :root[data-beside='left'] .side {
+    grid-column: 1;
   }
 
   /*

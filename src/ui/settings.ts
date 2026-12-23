@@ -1,4 +1,4 @@
-import type { KeypadSide, Settings, Theme } from '../game/storage.ts';
+import type { KeypadSide, LandscapeSide, Settings, Theme } from '../game/storage.ts';
 import { POOL_SIZES, exportBackup, importBackup, saveSettings } from '../game/storage.ts';
 import { checkForUpdate, whenUpdateLands } from '../kit/updates.ts';
 import type { AppContext } from './app-context.ts';
@@ -49,9 +49,20 @@ const HIGHLIGHTS: { key: BooleanSetting; label: string }[] = [
   { key: 'highlightSameDigit', label: 'Same digit' },
 ];
 
-const KEYPAD_SIDES: { value: KeypadSide; label: string }[] = [
+/*
+ * Two settings, as all four DanDoku games now have them. One says which side
+ * of the board the keypad stands on where it stands beside it, the other
+ * which way round the digits and the tools are inside it. They used to be one
+ * row called "Keypad side", which in Kakuro only ever did the second job.
+ */
+const LANDSCAPE_SIDES: { value: LandscapeSide; label: string }[] = [
   { value: 'left', label: 'Left' },
   { value: 'right', label: 'Right' },
+];
+
+const KEYPAD_SIDES: { value: KeypadSide; label: string }[] = [
+  { value: 'left', label: 'Numbers left' },
+  { value: 'right', label: 'Numbers right' },
 ];
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -246,8 +257,25 @@ export function openSettings(app: AppContext): void {
     backgroundPicker(app),
   );
 
+  const landscapeRow = stacked(
+    'Keypad side in landscape',
+    // The name is the four games' shared one, and in the other three the
+    // keypad only stands beside the board on a phone held sideways. Here it
+    // does so in any window with the room, which the name does not say.
+    'Also in a wide window, where the keypad stands beside the board.',
+    picker(
+      LANDSCAPE_SIDES,
+      () => app.settings.landscapeSide,
+      (side) => {
+        app.settings.landscapeSide = side;
+        saveSettings(app.settings);
+        app.applyKeypadSide();
+      },
+    ),
+  );
+
   const keypadRow = stacked(
-    'Keypad side',
+    'Keypad orientation',
     null,
     picker(
       KEYPAD_SIDES,
@@ -389,7 +417,7 @@ export function openSettings(app: AppContext): void {
   );
 
   const gameRows = [poolRow, ...rows(['allowSingleMark', 'autoRemoveMarks', 'instantCheck']), holdRow, dataRow, updateRow];
-  const displayRows = [themeRow, backgroundRow, keypadRow, highlightRow, ...rows(['showCombos', 'showTimer', 'keepAwake'])];
+  const displayRows = [themeRow, backgroundRow, landscapeRow, keypadRow, highlightRow, ...rows(['showCombos', 'showTimer', 'keepAwake'])];
 
   let section: 'game' | 'display' = 'game';
   const list = el('div', { class: 'settings-rows' });

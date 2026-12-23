@@ -336,9 +336,15 @@ class App implements AppContext {
     applyBackground(this.settings);
   }
 
-  /** Read off the root by the stylesheet, as killer-sudoku does, so no screen has to be rebuilt. */
+  /**
+   * Both keypad settings, read off the root by the stylesheet as killer-sudoku
+   * does, so a change shows at once and no screen has to be rebuilt: which way
+   * round the digits and the tools are, and which side of the board the column
+   * they are in stands on.
+   */
   applyKeypadSide(): void {
     document.documentElement.dataset.keypad = this.settings.keypadSide;
+    document.documentElement.dataset.beside = this.settings.landscapeSide;
   }
 
   applyWakeLock(): void {

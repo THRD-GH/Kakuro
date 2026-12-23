@@ -60,6 +60,28 @@ test('every step the solver takes agrees with the answer', () => {
   }
 });
 
+test('every explanation reads as a sentence', () => {
+  const seen = new Set<string>();
+  for (const puzzle of puzzles) {
+    const solver = new Solver(puzzle);
+    for (let guard = 0; guard < 20_000; guard++) {
+      const step = solver.step();
+      if (!step) break;
+      seen.add(step.technique);
+      const first = step.text.charAt(0);
+      assert.equal(
+        first,
+        first.toUpperCase(),
+        `${step.technique} starts a sentence with a small letter: "${step.text}"`,
+      );
+      assert.ok(step.text.trim().endsWith('.'), `${step.technique} does not finish its sentence: "${step.text}"`);
+    }
+  }
+  // The two that opened with a clue's name, "the 42 across", are among them.
+  assert.ok(seen.has('unique-combination'));
+  assert.ok(seen.has('hidden-single'));
+});
+
 test('a hint from a part-finished board is sound too', () => {
   // Hints are asked for mid-puzzle, from a position the solver did not reach
   // itself. Seed correct-but-partial boards and check the same property.

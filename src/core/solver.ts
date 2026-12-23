@@ -92,6 +92,12 @@ interface RunInfo {
 /** "the 23 across" — how a clue gets referred to out loud. */
 const clueName = (run: RunInfo): string => `the ${run.sum} ${run.dir}`;
 
+/** The same name opening a sentence, where "the" wants its capital. */
+const clueNameAtStart = (run: RunInfo): string => {
+  const name = clueName(run);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
 /**
  * The kakuro solver — and the same object behind hints, difficulty rating and
  * the uniqueness check the generator runs.
@@ -348,7 +354,7 @@ export class Solver {
         removals,
         text:
           live.length === 1
-            ? `${clueName(run)} can only be ${listDigits(live[0])}.`
+            ? `${clueNameAtStart(run)} can only be ${listDigits(live[0])}.`
             : deep
               ? `Some combinations for ${clueName(run)} add up but cannot be written in, and ` +
                 `once those go, ${listDigits(struck)} has nowhere left in the run.`
@@ -412,7 +418,7 @@ export class Solver {
           digit,
           cells: run.cells,
           removals: [],
-          text: `${clueName(run)} needs a ${digit}, and this is the only cell in it that can take one.`,
+          text: `${clueNameAtStart(run)} needs a ${digit}, and this is the only cell in it that can take one.`,
         };
       }
     }

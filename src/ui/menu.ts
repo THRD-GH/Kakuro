@@ -45,7 +45,7 @@ export function buildMenu(app: AppContext): HTMLElement {
       { class: 'hero' },
       el('p', { class: 'kicker', text: 'DanDoku · Kakuro' }),
       el('h1', { text: 'Pick your puzzle.' }),
-      el('p', { text: 'A board for how long, a belt for how hard.' }),
+      el('p', { text: 'A bigger board takes longer. A higher belt is harder.' }),
     ),
     buildSizePicker(app),
     el(

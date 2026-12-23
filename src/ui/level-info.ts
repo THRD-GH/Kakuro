@@ -19,7 +19,7 @@ type TechniqueKey = keyof typeof TECHNIQUE_NAMES;
  */
 const LEVEL_GUIDE: Record<Level, { lead: string; techniques: TechniqueKey[] }> = {
   1: {
-    lead: 'The clues that write themselves, and what they leave behind.',
+    lead: 'Clues that can be written only one way, and the digits they leave to their neighbours.',
     techniques: ['unique-combination', 'naked-single', 'combination-union'],
   },
   2: {

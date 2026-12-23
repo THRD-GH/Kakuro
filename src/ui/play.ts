@@ -22,6 +22,7 @@ import {
   unzoomIcon,
   zoomIcon,
 } from './icons.ts';
+import { BELTS } from './belt.ts';
 import { Board } from './board.ts';
 import { CombosBar, dodgeSide, fillCandidates } from './combos.ts';
 import type { StripSide } from './combos.ts';
@@ -952,10 +953,13 @@ export class PlayScreen {
   private openWinPanel(ms: number, technique: string, celebrate: boolean): void {
     const filed = this.game.id.level;
     const played = this.game.puzzle.difficulty;
+    // Belts, as everywhere else in the game: the player chose a White belt,
+    // not a level 1.
     const summary =
       filed === played
-        ? `Level ${filed}. The hardest thing it asked for was ${technique.toLowerCase()}.`
-        : `Opened as level ${filed}, this grid played as level ${played}. The hardest thing it asked for was ${technique.toLowerCase()}.`;
+        ? `${BELTS[filed].name}. The hardest thing it asked for was ${technique.toLowerCase()}.`
+        : `Opened as the ${BELTS[filed].name}, this grid played as the ${BELTS[played].name}. ` +
+          `The hardest thing it asked for was ${technique.toLowerCase()}.`;
 
     const shown = openOverlay(
       el(

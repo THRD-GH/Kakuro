@@ -423,7 +423,8 @@ export function totalStats(history: History, now = Date.now()): TotalStats {
  * Unfinished games, newest first. Several are kept — putting one puzzle down
  * to start another is normal, and losing the first one for it is not.
  */
-const MAX_SAVES = 12;
+/** How many unfinished games are kept. The player is told when one has to go. */
+export const MAX_SAVES = 12;
 
 type SaveTable = Record<string, SavedGame>;
 
@@ -557,12 +558,19 @@ function saveComplete(save: SavedGame): boolean {
   return save.puzzle.solution.every((digit, i) => digit === 0 || save.values[i] === digit);
 }
 
-export function putSave(save: SavedGame): void {
+/**
+ * Keep an unfinished game, and say which one had to go to make room for it.
+ * Losing the oldest game without a word was the kind of thing a player only
+ * finds out by missing it.
+ */
+export function putSave(save: SavedGame): PuzzleId | null {
   const table = loadSaves();
   table[historyKey(save.id)] = { ...save, savedAt: Date.now() };
 
   const ordered = Object.entries(table).sort((a, b) => (b[1].savedAt ?? 0) - (a[1].savedAt ?? 0));
   write(KEY.save, Object.fromEntries(ordered.slice(0, MAX_SAVES)));
+  const pushedOut = ordered.slice(MAX_SAVES);
+  return pushedOut.length > 0 ? (pushedOut[pushedOut.length - 1][1].id ?? null) : null;
 }
 
 export function dropSave(id: PuzzleId): void {

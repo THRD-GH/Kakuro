@@ -4,7 +4,7 @@ import { displayPuzzleId } from '../core/types.ts';
 import type { Puzzle, PuzzleId } from '../core/types.ts';
 import { Game } from '../game/state.ts';
 import type { SavedGame } from '../game/storage.ts';
-import { dropSave, puzzleLink, putSave, recordFinish, recordStart, saveSettings } from '../game/storage.ts';
+import { MAX_SAVES, dropSave, puzzleLink, putSave, recordFinish, recordStart, saveSettings } from '../game/storage.ts';
 import type { AppContext } from './app-context.ts';
 import { fireworks } from '../kit/fireworks.ts';
 import {
@@ -133,6 +133,8 @@ export class PlayScreen {
   private ticker: number | null = null;
   private saveTimer: number | null = null;
   private finished = false;
+  /** Whether anything has happened on this board since the screen came up. */
+  private touched = false;
   /** The wait between the last digit and the Solved panel. */
   private winTimer: number | null = null;
   /** Stops a fireworks show still running when the screen goes. */
@@ -643,6 +645,7 @@ export class PlayScreen {
 
   private afterEdit(): void {
     this.hintDepth = 0;
+    this.touched = true;
     /*
      * A hint describes the board it was asked about. Writing a digit used to
      * clear it, but rubbing one out, undo and redo did not, so the note and
@@ -1101,8 +1104,26 @@ export class PlayScreen {
     if (this.saveTimer !== null) return;
     this.saveTimer = window.setTimeout(() => {
       this.saveTimer = null;
-      putSave(this.game.toSave());
+      this.save();
     }, 800);
+  }
+
+  /**
+   * Keep the game, unless it is a puzzle that was opened, looked at and left:
+   * those used to take a place among the twelve unfinished games, so a few
+   * minutes of looking around could push out real games. Anything written,
+   * pencilled, checked or hinted makes it a game, and so does a restart,
+   * whose empty board is deliberate and has a clock behind it.
+   */
+  private save(): void {
+    if (!this.touched && this.game.untouched) {
+      dropSave(this.game.id);
+      return;
+    }
+    const pushedOut = putSave(this.game.toSave());
+    if (pushedOut) {
+      toast(`Only ${MAX_SAVES} unfinished games are kept. The oldest, ${displayPuzzleId(pushedOut)}, was removed.`);
+    }
   }
 
   get puzzleId(): PuzzleId {
@@ -1115,7 +1136,7 @@ export class PlayScreen {
       window.clearTimeout(this.saveTimer);
       this.saveTimer = null;
     }
-    putSave(this.game.toSave());
+    this.save();
   }
 
   private leave(): void {

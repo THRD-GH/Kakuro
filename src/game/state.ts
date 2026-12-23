@@ -322,6 +322,15 @@ export class Game {
     return out;
   }
 
+  /**
+   * Nothing written, nothing pencilled, nothing spent: a puzzle that was
+   * opened and looked at. One of these is not worth a place among the
+   * unfinished games.
+   */
+  get untouched(): boolean {
+    return !this.values.some(Boolean) && !this.marks.some(Boolean) && this.hints === 0 && this.checks === 0;
+  }
+
   get complete(): boolean {
     for (let cell = 0; cell < this.values.length; cell++) {
       if (this.isClue(cell)) continue;

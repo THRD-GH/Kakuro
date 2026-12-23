@@ -12,6 +12,7 @@ import {
   importBackup,
   loadHistory,
   loadSettings,
+  MAX_SAVES,
   arrivingGames,
   mergeBackup,
   nextTheme,
@@ -132,6 +133,35 @@ test('current saves are untouched, and deleting one leaves the rest', () => {
   dropSave({ size: 9, level: 1, number: 2 });
   const left = unfinishedSaves().map((s) => s.id.number).sort();
   assert.deepEqual(left, [1, 3]);
+});
+
+test('the thirteenth unfinished game pushes the oldest out, and says which', () => {
+  store.clear();
+  const game = (number: number, savedAt: number) => ({
+    id: { size: 9, level: 1, number },
+    puzzle,
+    values: new Array(81).fill(0),
+    marks: new Array(81).fill(0),
+    elapsedMs: 1000,
+    hints: 0,
+    checks: 0,
+    savedAt,
+  });
+
+  // Planted with stamps of their own: putSave writes them all in the same
+  // millisecond, and then which one is oldest is anybody's guess.
+  const planted: Record<string, unknown> = {};
+  for (let number = 1; number <= MAX_SAVES; number++) planted[`9-1-${number}`] = game(number, 1000 + number);
+  store.set(KEY, JSON.stringify(planted));
+  assert.equal(unfinishedSaves().length, MAX_SAVES);
+
+  const pushedOut = putSave(game(MAX_SAVES + 1, 0));
+  assert.equal(pushedOut?.number, 1, 'the oldest is the one that goes, and it is named');
+  assert.equal(unfinishedSaves().length, MAX_SAVES);
+  assert.ok(
+    !unfinishedSaves().some((save) => save.id.number === 1),
+    'and it is really gone',
+  );
 });
 
 /*

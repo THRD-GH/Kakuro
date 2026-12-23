@@ -308,6 +308,17 @@ tapped by default. Hint is a tap unless you turn hold on in Settings.
 **Instant check** (off by default) flags a digit that already repeats in a run
 or overshoots a clue — it never looks up the answer.
 
+The note itself keeps off the cells it tints, and off the cell it offers to
+write a digit into. Beside the board there is a column it can stand in without
+touching the grid at all, under the keys, and that is where it goes whenever
+the column has the room. Under the board there is only the board's own window,
+so it takes the end of that which leaves the named cells clear, and the
+combination table, which stands at one end of the same window, moves off them
+first. A run down the length of the board leaves no clear end at all: then the
+note goes where it covers fewest of them, and it will shorten itself and scroll
+its print if that buys a clear place. The board keeps its size and its position
+throughout, and the keys never move, so a second press on Hint lands on Hint.
+
 A cell settles — taking a green wash — once *both* runs through it are full and
 add up, so nothing about it can change again. The wash spreads across the grid
 as the puzzle comes together. A run that is full and does *not* add up washes

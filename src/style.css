@@ -1410,6 +1410,40 @@ p {
   background: var(--panel);
 }
 
+/*
+ * The note has two homes, as the table does, and play.ts moves it between
+ * them.
+ *
+ * Over the board it is placed from the page rather than from here: which end
+ * of the window leaves the cells it names clear is arithmetic over the board,
+ * the note and the table, so `placeHint` sets the top and the height it may
+ * have. Everything that does not depend on the cells stays here. It scrolls
+ * inside itself at the height it is given, because the alternative is a note
+ * that is cut off without saying so.
+ */
+.board-area > .hint-note {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  /* Over the table, on the rare screen too short to keep them apart. */
+  z-index: 6;
+  overflow-y: auto;
+}
+
+/*
+ * In the column beside the board it is a panel under the keys, not an overlay:
+ * it is on nothing, so there is nothing for it to dodge, and the column's own
+ * height is what it has. It gives way to the keys and takes room from the
+ * table, which is the order those three come in.
+ */
+.side > .hint-note {
+  /* Its own height, up to what play.ts measures as spare: it does not give way
+     with the table, it is what the table gives way to. */
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .hint-body {
   display: grid;
   gap: 0.2rem;

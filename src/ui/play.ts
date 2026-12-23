@@ -27,6 +27,8 @@ import { Board } from './board.ts';
 import { CombosBar, dodgeSide, fillCandidates } from './combos.ts';
 import type { StripSide } from './combos.ts';
 import { clear, el, formatTime } from '../kit/dom.ts';
+import { clearerEnd, placeOverBoard, roomBeside } from './hint-place.ts';
+import type { Box } from './keep-clear.ts';
 import { digitOf } from './keys.ts';
 import { DOUBLE_MS, bindPan, bindTap } from './pointer.ts';
 import { closeTopOverlay, confirmPanel, openOverlay, toast } from './overlay.ts';
@@ -130,6 +132,12 @@ export class PlayScreen {
   private paused = false;
   /** How far down the current line of reasoning Hint has walked. */
   private hintDepth = 0;
+  /**
+   * The cells the open note is about: the ones it tints, and the one whose
+   * digit it offers to write. These are what it has to keep clear of, and an
+   * empty list is how the rest of the screen knows no hint is open.
+   */
+  private spots: number[] = [];
   private barWatch: ResizeObserver | null = null;
   private ticker: number | null = null;
   private saveTimer: number | null = null;
@@ -190,12 +198,15 @@ export class PlayScreen {
         'div',
         { class: 'board-area' },
         el('div', { class: 'board-wrap' }, this.board.node),
-        el(
-          'div',
-          { class: 'board-overlays' },
-          this.hintNote,
-          el('div', { class: 'combos-wrap folded' }, this.combos.node),
-        ),
+        el('div', { class: 'board-overlays' }, el('div', { class: 'combos-wrap folded' }, this.combos.node)),
+        /*
+         * Beside the table rather than in its stack. The two used to sit in
+         * one column pinned to the same end of the board, which put the note
+         * wherever the table happened to be: a hint about the last rows was
+         * read over the very cells it was naming. `placeHint` gives it its own
+         * end, and the column beside the board when there is one.
+         */
+        this.hintNote,
       ),
       /*
        * Beside the board on a wide screen this column holds the table as well
@@ -298,9 +309,11 @@ export class PlayScreen {
     // Beside the board, in the column, there is nothing to dodge.
     if (!overlays.contains(bar)) {
       area.classList.remove('combos-high', 'combos-over');
+      this.placeHint();
       return;
     }
     const selected = this.board.selection;
+    let side: StripSide = area.classList.contains('combos-high') ? 'top' : 'bottom';
     if (selected >= 0) {
       const view = pane.getBoundingClientRect();
       const strip = bar.getBoundingClientRect();
@@ -310,17 +323,55 @@ export class PlayScreen {
         : view.bottom - strip.bottom;
       const cell = this.board.rectFor(selected);
       const rows = this.game.puzzle.size;
-      const side = dodgeSide(
+      side = dodgeSide(
         this.combosSide,
         { row: Math.floor(selected / rows), rows },
         cell === null
           ? undefined
           : { view, cell, stripHeight: bar.offsetHeight, inset: Math.max(0, Math.round(inset)) },
       );
-      area.classList.toggle('combos-high', side === 'top');
     }
+    /*
+     * And then the hint, if one is open. The row rule and the cell being played
+     * are the dodge's business and stay with it; the cells a hint names are
+     * this, and they only ever overrule the dodge when the other end is
+     * plainly better for them.
+     */
+    const spots = this.spotRects();
+    if (spots.length > 0) {
+      side = clearerEnd(side, spots, this.overlayRoom(area, overlays), bar.offsetHeight);
+    }
+    area.classList.toggle('combos-high', side === 'top');
     // Folded, it asks nothing of the board and the grid centres as it always did.
     area.classList.toggle('combos-over', bar.offsetHeight > 0);
+    this.placeHint();
+  }
+
+  /** Where the cells an open hint is about are sitting, in window coordinates. */
+  private spotRects(): DOMRect[] {
+    const rects: DOMRect[] = [];
+    for (const cell of this.spots) {
+      const rect = this.board.rectFor(cell);
+      if (rect) rects.push(rect);
+    }
+    return rects;
+  }
+
+  /**
+   * The part of the board's window the table and the note stand in: the board
+   * area, inside the same edge the stylesheet holds the table off by. Not the
+   * grid, because a board that does not fill its window leaves room above or
+   * below it that belongs to no cell at all.
+   */
+  private overlayRoom(area: HTMLElement, overlays: HTMLElement): Box {
+    const box = area.getBoundingClientRect();
+    const inset = parseFloat(getComputedStyle(overlays).left) || 0;
+    return {
+      left: box.left + inset,
+      top: box.top + inset,
+      right: box.right - inset,
+      bottom: box.bottom - inset,
+    };
   }
 
   /** Called once the play tree is in the document, so the selected cell can take focus. */
@@ -656,7 +707,7 @@ export class PlayScreen {
      * them, and a fresh hint is one press away.
      */
     this.board.clearSpotlight();
-    clear(this.hintNote);
+    this.shutHintNote();
     this.board.paint();
     this.combos.refresh();
     this.dodgeCombos();
@@ -843,6 +894,7 @@ export class PlayScreen {
     if (wrong.length > 0) {
       for (const cell of wrong) this.game.flagged.add(cell);
       this.board.spotlight(wrong);
+      this.spots = wrong;
       this.showHintNote(
         'Something is wrong first',
         `There ${wrong.length === 1 ? 'is a digit' : `are ${wrong.length} digits`} on the board that ` +
@@ -881,7 +933,13 @@ export class PlayScreen {
     if (this.hintDepth === 0) this.game.hints++;
     this.hintDepth++;
 
-    this.board.spotlight(step.cells.length > 0 ? step.cells : [step.cell]);
+    const lit = step.cells.length > 0 ? step.cells : [step.cell];
+    this.board.spotlight(lit);
+    /*
+     * The cell the digit is offered for counts as well, tinted or not: a note
+     * standing on it hides the very cell its button is about to fill.
+     */
+    this.spots = step.cell >= 0 && !lit.includes(step.cell) ? [...lit, step.cell] : lit;
     this.showHintNote(TECHNIQUE_NAMES[step.technique], step.text, step);
     this.queueSave();
   }
@@ -902,7 +960,7 @@ export class PlayScreen {
         this.select(step.cell);
         this.game.write(step.cell, step.digit, this.app.settings.autoRemoveMarks);
         this.board.clearSpotlight();
-        clear(this.hintNote);
+        this.shutHintNote();
         this.afterEdit();
       });
       this.hintNote.append(apply);
@@ -911,7 +969,7 @@ export class PlayScreen {
       apply.addEventListener('click', () => {
         this.game.rubOut(step.removals);
         this.board.clearSpotlight();
-        clear(this.hintNote);
+        this.shutHintNote();
         this.afterEdit();
       });
       this.hintNote.append(apply);
@@ -920,9 +978,96 @@ export class PlayScreen {
     const dismiss = el('button', { class: 'hint-close', type: 'button', 'aria-label': 'Dismiss the hint' }, '×');
     dismiss.addEventListener('click', () => {
       this.board.clearSpotlight();
-      clear(this.hintNote);
+      this.shutHintNote();
+      // With nothing named any more, the table goes back where the board asks.
+      this.dodgeCombos();
     });
     this.hintNote.append(dismiss);
+    /*
+     * The dodge rather than the note alone: the table is at one end of the
+     * same window and has the same duty to the cells the hint names, so it
+     * gets its say first and the note is placed around wherever it settles.
+     * `dodgeCombos` ends by placing the note, which is that order.
+     */
+    this.dodgeCombos();
+  }
+
+  /**
+   * The note goes, and with it everything that was keeping clear of the cells
+   * it named: the places it was given over the board are inline styles, and a
+   * note that came back in the column wearing the last one would be pinned
+   * halfway down it.
+   */
+  private shutHintNote(): void {
+    clear(this.hintNote);
+    this.spots = [];
+    this.hintNote.removeAttribute('style');
+  }
+
+  /**
+   * Keep the note off the cells it is about, by moving the note.
+   *
+   * Beside the board, under the keys, it is off the grid altogether, and that
+   * is where it goes whenever the column has the room: the board keeps every
+   * pixel it had, which is the rule here, and nothing it names can be under
+   * the note because the note is not over the board at all. Under the board
+   * the only room is the board's own window, so it takes the end of it that
+   * leaves the named cells clear, as the table does.
+   *
+   * Never over the keys. A hint is not a window that stops play: Hint again
+   * walks another step down the same line of reasoning, so the second press
+   * has to land on the same button as the first.
+   */
+  private placeHint(): void {
+    const note = this.hintNote;
+    if (note.childElementCount === 0) return;
+    const area = this.node.querySelector<HTMLElement>('.board-area');
+    const side = this.node.querySelector<HTMLElement>('.side');
+    const keys = this.node.querySelector<HTMLElement>('.controls');
+    const bar = this.node.querySelector<HTMLElement>('.combos-wrap');
+    const overlays = this.node.querySelector<HTMLElement>('.board-overlays');
+    if (!area || !side || !keys || !bar || !overlays) return;
+
+    const columnGap = parseFloat(getComputedStyle(side).rowGap) || 0;
+    const spare = side.clientHeight - keys.offsetHeight - columnGap;
+    const beside = this.wide.matches && roomBeside(side.clientHeight, keys.offsetHeight, columnGap);
+    const home = beside ? side : area;
+    // Under the keys and above the table, so no key moves when a hint opens.
+    if (note.parentElement !== home) home.insertBefore(note, beside && bar.parentElement === side ? bar : null);
+    if (beside) {
+      /*
+       * What is spare under the keys, and not a share of it. The note and the
+       * table both sat in the column giving way at the same rate, which on a
+       * phone held sideways left a note of two lines with its print cut off
+       * and a table too short to show a row of chips: both useless at once.
+       * The note takes what it asks for and the table gives it up, because the
+       * table is a page of reference that scrolls and folds, and the note is
+       * the thing the player has this second asked to read.
+       */
+      note.style.removeProperty('top');
+      note.style.maxHeight = `${Math.max(0, Math.round(spare))}px`;
+      return;
+    }
+
+    const box = area.getBoundingClientRect();
+    const room = this.overlayRoom(area, overlays);
+
+    // Its height with all of its text, at the width it is going to have.
+    note.style.maxHeight = 'none';
+    const natural = Math.ceil(note.getBoundingClientRect().height);
+
+    const at = placeOverBoard(
+      this.spotRects(),
+      { left: room.left, right: room.right, height: natural },
+      room,
+      {
+        at: area.classList.contains('combos-high') ? 'top' : 'bottom',
+        height: overlays.contains(bar) ? bar.offsetHeight : 0,
+      },
+      parseFloat(getComputedStyle(overlays).rowGap) || 0,
+    );
+    note.style.top = `${Math.round(at.top - box.top)}px`;
+    note.style.maxHeight = `${Math.round(at.height)}px`;
   }
 
   // ------------------------------------------------------------------ finish

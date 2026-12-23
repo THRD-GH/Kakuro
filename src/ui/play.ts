@@ -55,6 +55,9 @@ export class PlayScreen {
   private redoButton: HTMLButtonElement;
   private hintNote: HTMLElement;
 
+  /** Read out, never seen. See where it is made. */
+  private hintSay: HTMLElement;
+
   private zoomed = false;
   /** Panning a zoomed board slides the cell being played under the table; the table gets out of its way. */
   private paneScrollQueued = false;
@@ -167,7 +170,18 @@ export class PlayScreen {
       this.tick();
     });
 
-    this.hintNote = el('div', { class: 'hint-note', 'aria-live': 'polite' });
+    this.hintNote = el('div', { class: 'hint-note' });
+    /*
+     * The words go to a reader from here, not from the note.
+     *
+     * A live region has to be in the page, and in the accessibility tree,
+     * before its words change, or there is nothing there to notice the
+     * change. The note is neither: it is `display: none` until it has
+     * something to say, and it moves between two homes. This sits in the play
+     * screen from the start, is never moved and is never hidden, and takes
+     * the same words.
+     */
+    this.hintSay = el('div', { class: 'hint-say', role: 'status', 'aria-live': 'polite' });
 
     this.undoButton = el('button', {
       class: 'key edit glyph',
@@ -214,6 +228,7 @@ export class PlayScreen {
        * are a child of `.play` exactly as before.
        */
       el('div', { class: 'side' }, this.controls()),
+      this.hintSay,
     );
 
     /*
@@ -983,6 +998,7 @@ export class PlayScreen {
       this.dodgeCombos();
     });
     this.hintNote.append(dismiss);
+    this.hintSay.textContent = `${title}. ${text}`;
     /*
      * The dodge rather than the note alone: the table is at one end of the
      * same window and has the same duty to the cells the hint names, so it
@@ -1000,6 +1016,7 @@ export class PlayScreen {
    */
   private shutHintNote(): void {
     clear(this.hintNote);
+    this.hintSay.textContent = '';
     this.spots = [];
     this.hintNote.removeAttribute('style');
   }
@@ -1020,7 +1037,6 @@ export class PlayScreen {
    */
   private placeHint(): void {
     const note = this.hintNote;
-    if (note.childElementCount === 0) return;
     const area = this.node.querySelector<HTMLElement>('.board-area');
     const side = this.node.querySelector<HTMLElement>('.side');
     const keys = this.node.querySelector<HTMLElement>('.controls');
@@ -1032,8 +1048,19 @@ export class PlayScreen {
     const spare = side.clientHeight - keys.offsetHeight - columnGap;
     const beside = this.wide.matches && roomBeside(side.clientHeight, keys.offsetHeight, columnGap);
     const home = beside ? side : area;
-    // Under the keys and above the table, so no key moves when a hint opens.
+    /*
+     * The home is settled whether the note has anything in it or not, and so
+     * before its words go in: it is called when the play screen comes up and
+     * whenever the layout changes, as well as for each hint. An empty note
+     * costs nothing in either place, being `display: none`, and a note that
+     * arrives somewhere new at the same moment as its words is a thing a
+     * reader can miss.
+     *
+     * Under the keys and above the table, so no key moves when a hint opens.
+     */
     if (note.parentElement !== home) home.insertBefore(note, beside && bar.parentElement === side ? bar : null);
+    // The rest is about the shape of the words, so it waits for them.
+    if (note.childElementCount === 0) return;
     if (beside) {
       /*
        * What is spare under the keys, and not a share of it. The note and the

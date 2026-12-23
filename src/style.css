@@ -1401,6 +1401,23 @@ p {
   display: none;
 }
 
+/*
+ * The hint in words, for a reader, out of everyone else's way. Not
+ * `display: none` and not `visibility: hidden`, either of which would take it
+ * out of the accessibility tree and leave nothing to read.
+ */
+.hint-say {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .hint-note {
   position: relative;
   padding: 0.6rem 2rem 0.6rem 0.7rem;

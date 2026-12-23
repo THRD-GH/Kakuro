@@ -46,6 +46,12 @@ const HOLD_MS = 450;
 export const DOUBLE_MS = 400;
 /** How far a finger may slide and still count as a tap, in CSS pixels. */
 const DRIFT_PX = 10;
+/**
+ * The browser sends its click straight after the finger lifts. One that comes
+ * later than this, or with no finger before it at all, is a press of another
+ * kind: Enter or Space on a focused button, or a screen reader's press.
+ */
+const CLICK_AFTER_POINTER_MS = 1000;
 
 export function bindTap(node: HTMLElement, options: TapOptions): void {
   const holdMs = options.holdMs ?? HOLD_MS;
@@ -53,6 +59,8 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
   let held = false;
   let start: { x: number; y: number } | null = null;
   let lastTapAt = 0;
+  /** When a finger or a mouse last touched this control. */
+  let lastPointer = -Infinity;
 
   const stopTimer = (): void => {
     if (timer !== undefined) window.clearTimeout(timer);
@@ -81,6 +89,7 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
 
   node.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    lastPointer = performance.now();
     held = false;
     start = { x: e.clientX, y: e.clientY };
     if (options.onHold) {
@@ -108,6 +117,7 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
   });
 
   node.addEventListener('pointerup', () => {
+    lastPointer = performance.now();
     stopTimer();
     const pressed = start !== null;
     start = null;
@@ -121,6 +131,21 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
   };
   node.addEventListener('pointercancel', abandon);
   node.addEventListener('pointerleave', abandon);
+
+  /*
+   * A press with no finger or mouse behind it: Enter or Space on a focused
+   * button, or a screen reader's press. The browser sends a click for those
+   * and no pointer events at all, so nothing above hears them, and the keypad,
+   * Marks, Check, Hint and Clear simply did nothing from a keyboard. The click
+   * that follows a finger or a mouse has already been dealt with by the
+   * listeners above and is left alone here. A press of this kind is a tap: a
+   * hold has no keyboard equivalent, and the tools that ask for one answer it
+   * with their reminder.
+   */
+  node.addEventListener('click', () => {
+    if (performance.now() - lastPointer < CLICK_AFTER_POINTER_MS) return;
+    options.onTap?.();
+  });
 
   // The browser's own double-click would arrive on top of ours.
   node.addEventListener('dblclick', (e) => e.preventDefault());

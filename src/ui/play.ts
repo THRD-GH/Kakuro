@@ -595,13 +595,11 @@ export class PlayScreen {
     this.dodgeCombos();
   }
 
-  /** The cell a digit is going into, with the hint display cleared off it. */
+  /** The cell a digit is going into, or -1 if there is nowhere to put one. */
   private target(): number {
     if (this.finished) return -1;
     const cell = this.board.selection;
     if (cell < 0 || this.game.isClue(cell)) return -1;
-    this.board.clearSpotlight();
-    clear(this.hintNote);
     return cell;
   }
 
@@ -645,6 +643,16 @@ export class PlayScreen {
 
   private afterEdit(): void {
     this.hintDepth = 0;
+    /*
+     * A hint describes the board it was asked about. Writing a digit used to
+     * clear it, but rubbing one out, undo and redo did not, so the note and
+     * its lit cells could sit over a board they no longer described, and its
+     * "Write the N in" still held the cell and digit worked out for the older
+     * board. Every change comes through here, so the note goes with any of
+     * them, and a fresh hint is one press away.
+     */
+    this.board.clearSpotlight();
+    clear(this.hintNote);
     this.board.paint();
     this.combos.refresh();
     this.dodgeCombos();

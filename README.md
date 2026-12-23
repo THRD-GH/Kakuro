@@ -495,9 +495,10 @@ be on at once, which is why they say `aria-pressed` for themselves instead of
 pretending to be a choice. The small print under each name is one short line
 where the name leaves something to say, and nothing at all where it does not:
 Background, the pool, the tools that take a hold and the keypad's side in
-landscape keep a line — that last because the name says landscape and in
-Kakuro the keypad stands beside the board in any wide window — while Theme,
-Keypad orientation and Highlight have none. The screen is read
+landscape keep a line — that last because the name says landscape while the
+keypad stands beside the board in any window with the room for it, which is
+why all four games carry the same line, "When the keypad is beside the
+board." — while Theme, Keypad orientation and Highlight have none. The screen is read
 with a puzzle waiting behind it, and what a hold is, or which key does what,
 is in How to play, which has room to explain. The moon on the bar comes back
 to whichever dark theme was last in use, which is what the other three games

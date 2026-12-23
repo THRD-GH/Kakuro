@@ -259,10 +259,10 @@ export function openSettings(app: AppContext): void {
 
   const landscapeRow = stacked(
     'Keypad side in landscape',
-    // The name is the four games' shared one, and in the other three the
-    // keypad only stands beside the board on a phone held sideways. Here it
-    // does so in any window with the room, which the name does not say.
-    'Also in a wide window, where the keypad stands beside the board.',
+    // The name is the four games' shared one and says landscape, while in all
+    // four the keypad now stands beside the board in more than a phone held
+    // sideways. The line is the same in all four as well.
+    'When the keypad is beside the board.',
     picker(
       LANDSCAPE_SIDES,
       () => app.settings.landscapeSide,

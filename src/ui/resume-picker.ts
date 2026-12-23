@@ -2,6 +2,7 @@ import { displayPuzzleId } from '../core/types.ts';
 import type { SavedGame } from '../game/storage.ts';
 import { dropSave, forgetPuzzle, saveHistory, unfinishedSaves } from '../game/storage.ts';
 import type { AppContext } from './app-context.ts';
+import { BELTS } from './belt.ts';
 import { clear, el, formatDate, formatTime, timeAgo } from '../kit/dom.ts';
 import { binIcon } from './icons.ts';
 import { closeTopOverlay, confirmPanel, openOverlay, toast } from './overlay.ts';
@@ -89,7 +90,9 @@ export function unfinishedRow(
     'button',
     { class: 'picker-open', type: 'button', 'aria-label': `Resume ${displayPuzzleId(id)}` },
     el('b', { text: displayPuzzleId(id) }),
-    el('span', { class: 'picker-what', text: `${id.size}×${id.size} · level ${id.level}` }),
+    // Belts everywhere a difficulty is named: a level number is the game's
+    // own bookkeeping and means nothing to anyone playing it.
+    el('span', { class: 'picker-what', text: `${id.size}×${id.size} · ${BELTS[id.level].name}` }),
     /*
      * Two clocks, and both are worth knowing: how long ago you put it down,
      * and how long you had spent on it when you did. The second is

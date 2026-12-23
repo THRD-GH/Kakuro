@@ -2,7 +2,6 @@ import type { Level, PuzzleId, Size } from '../core/types.ts';
 import { LEVELS, SIZES, SIZE_LABELS, displayPuzzleId, parsePuzzleId } from '../core/types.ts';
 import type { PuzzleRecord } from '../game/storage.ts';
 import {
-  dropSavesFor,
   finishedCount,
   poolStats,
   releasePuzzle,
@@ -196,18 +195,23 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
     drawPool();
   };
 
+  /*
+   * Results only, as the other three DanDoku games have it: a reset is for the
+   * record, and a game in progress is not a result. Throwing the unfinished
+   * games away with the history took away work nobody had asked to lose, so
+   * now the question says they stay and they do.
+   */
   const reset = el('button', { type: 'button', text: 'Reset this board and belt' });
   reset.addEventListener('click', () =>
     confirmPanel(
       `Reset ${BELTS[level].name} on ${SIZE_LABELS[size]}?`,
-      'Its history goes, best times with it, along with any unfinished games, and every puzzle is unplayed again.',
+      'Its history goes, best times with it, and every puzzle is unplayed again. Unfinished games stay where they are.',
       'Reset',
       () => {
         app.history = resetPool(app.history, { size, level });
         saveHistory(app.history);
-        const dropped = dropSavesFor({ size, level });
         draw();
-        toast(dropped > 0 ? `Reset, and ${dropped} unfinished ${dropped === 1 ? 'game' : 'games'} thrown away.` : 'Reset.');
+        toast('Reset.');
       },
     ),
   );

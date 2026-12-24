@@ -587,10 +587,13 @@ p {
 }
 
 /*
- * Resume and the finished board share one row where both of them fit, and
- * fall below each other where they do not: two buttons of 9.5rem and the gap
- * need 310px, so they sit side by side from 360px wide and stack under that.
- * `flex-basis` rather than the width the button carries for the row alone.
+ * Resume and the finished board share one row where both of them fit, and fall
+ * below each other where they do not. Each asks for the width its words need
+ * and they share what is left over, as Killer and Solduku do: fixed at 9.5rem
+ * the words broke into two lines as soon as there was more than one unfinished
+ * game, which left the row looking broken and the page 15px higher. Nothing
+ * wraps inside a button now, so the row wraps instead when both will not fit,
+ * which on this wording is below 360px.
  */
 .carry-on {
   display: flex;
@@ -600,9 +603,11 @@ p {
 }
 
 .carry-on > .resume-open {
-  flex: 1 1 9.5rem;
+  flex: 1 1 auto;
   width: auto;
   margin-top: 0;
+  padding-inline: 0.5rem;
+  white-space: nowrap;
 }
 
 /* Beside Resume, the quieter of the two: the plain paper and frame of every

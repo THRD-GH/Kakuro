@@ -319,6 +319,22 @@ note goes where it covers fewest of them, and it will shorten itself and scroll
 its print if that buys a clear place. The board keeps its size and its position
 throughout, and the keys never move, so a second press on Hint lands on Hint.
 
+A finger that taps twice by habit is answered once. When a page takes the place
+of another one — the main page, a puzzle, the page that waits for one, the
+finished board, Stats — a press that begins within 400 ms and 48 px of the
+press that brought it up does nothing, neither the press nor the click the
+browser makes of it. The same once a panel has been closed by one of its own
+buttons. Resume tapped twice used to write a digit on the board it had just
+opened, and Done in Settings over a puzzle did the same; once the stray digit
+finished the puzzle. Everything else answers at once: a press in another place,
+the same place once the moment has passed, a key, a screen reader, the buttons
+of every panel, and the next tap beside a panel, which is meant. A main page
+that is only drawn again — another board size, a setting changed under an open
+panel, something stored by another copy of the game — sets nothing off, or two
+quick taps on the same switch would count as one. The moment counted is when the
+finger went down, not when the page heard of it, so a phone that takes a while
+to put the new page up still swallows the tail of the old gesture.
+
 A cell settles — taking a green wash — once *both* runs through it are full and
 add up, so nothing about it can change again. The wash spreads across the grid
 as the puzzle comes together. A run that is full and does *not* add up washes

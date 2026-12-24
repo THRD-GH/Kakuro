@@ -1,4 +1,5 @@
 import { clear, el } from '../kit/dom.ts';
+import { expectSecondTap } from './pointer.ts';
 
 /**
  * Panels and toasts. Everything that covers the board goes through here, so
@@ -172,6 +173,16 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
     shade.addEventListener('pointerdown', hold, true);
     shade.addEventListener('click', hold, true);
   }
+
+  /*
+   * One of its own buttons has closed it, whichever it was: the second tap of
+   * a hurried pair would press whatever stood behind the panel. Not for a tap
+   * beside the panel, which lands on the shade and never reaches here: the
+   * next tap there is meant and answers at once.
+   */
+  panel.addEventListener('click', () => {
+    if (!panel.isConnected) expectSecondTap();
+  });
 
   const overlay: Overlay = {
     shade,

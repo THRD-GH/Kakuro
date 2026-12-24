@@ -57,12 +57,64 @@ const CLICK_AFTER_POINTER_MS = 1000;
 let lastPointer = -Infinity;
 /** The control whose press has been dealt with, until the next press. */
 let dealtWith: HTMLElement | null = null;
+/** Where the finger last landed, anywhere in the app. */
+let lastDown: { x: number; y: number; at: number } | null = null;
+
+/** A second tap this soon after the page changed, and this near the first, belongs to the first. */
+const SECOND_TAP_MS = 400;
+const SECOND_TAP_PX = 48;
+
+/** The press that changed the page, for as long as its second half may still come. */
+let spent: { x: number; y: number; until: number } | null = null;
+/** Not on the page, so a press dealt with by it has its click nowhere. */
+let nowhere: HTMLElement | null = null;
+
+/**
+ * Whether a press is the second half of the gesture that put this page up:
+ * soon enough after it, and near enough to where the finger was.
+ *
+ * Both edges count as apart rather than together, so a tap exactly 400 ms or
+ * 48 px away is a tap of its own and answers at once.
+ */
+export const belongsToPageChange = (
+  changed: { x: number; y: number; until: number } | null,
+  press: { x: number; y: number; at: number },
+): boolean =>
+  changed !== null &&
+  press.at < changed.until &&
+  Math.hypot(press.x - changed.x, press.y - changed.y) < SECOND_TAP_PX;
+
+/**
+ * Call it when a new page stands in the place of another.
+ *
+ * A finger that taps twice by habit left the old page with the first tap, and
+ * the second lands on whatever this page has in that place: in Kakuro, Resume
+ * tapped twice wrote a digit on the board it had just opened, and so did Done
+ * in Settings over a puzzle. The second press does nothing, neither the press
+ * nor the click the browser makes of it. If a key or a screen reader brought
+ * the page up there is no second tap to wait for.
+ *
+ * Only where the page really changes. A main page merely drawn again — another
+ * board size, a setting changed under an open panel, something stored by
+ * another copy — must not arm it, or two quick taps on the same switch would
+ * count as one.
+ */
+export const expectSecondTap = (): void => {
+  // The listeners are what remembers the finger, so they have to be on before
+  // the first page as well as after it.
+  watchPointers();
+  const now = performance.now();
+  spent =
+    lastDown !== null && now - lastPointer < CLICK_AFTER_POINTER_MS
+      ? { x: lastDown.x, y: lastDown.y, until: now + SECOND_TAP_MS }
+      : null;
+};
 
 /** A finger's or a mouse's click. A key and a screen reader send 0 for `detail`. */
 const fromPointer = (e: MouseEvent): boolean =>
   e.detail !== 0 && performance.now() - lastPointer < CLICK_AFTER_POINTER_MS;
 
-let watchingPage = false;
+let watching = false;
 
 /**
  * The page's half of a tap: when a finger last touched anything, and what it
@@ -75,19 +127,37 @@ let watchingPage = false;
  * the finger as the screen changed. So the click that belongs to a tap already
  * delivered stops here.
  *
- * Put on with the first control bound rather than when this file is read, so
- * that the modules around it can still be read outside a browser, as the tests
- * do.
+ * Put on with the first control bound, or by the app as it starts, rather than
+ * when this file is read, so that the modules around it can still be read
+ * outside a browser, as the tests do.
  */
-const watchPage = (): void => {
-  if (watchingPage) return;
-  watchingPage = true;
+export const watchPointers = (): void => {
+  if (watching) return;
+  watching = true;
+  nowhere = document.createElement('i');
   const early = { capture: true, passive: true };
   window.addEventListener(
     'pointerdown',
-    () => {
+    (e) => {
       lastPointer = performance.now();
+      lastDown = { x: e.clientX, y: e.clientY, at: lastPointer };
       dealtWith = null;
+    },
+    early,
+  );
+  /*
+   * After the listener above, which clears `dealtWith`, so this one has the
+   * last word on the second of two hurried taps. The time is when the finger
+   * went down and not when the page heard of it: a slow phone delivers the
+   * second tap only once the new page stands, and judging it by the clock then
+   * would let it through.
+   */
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!belongsToPageChange(spent, { x: e.clientX, y: e.clientY, at: e.timeStamp })) return;
+      e.stopImmediatePropagation();
+      dealtWith = nowhere;
     },
     early,
   );
@@ -110,10 +180,19 @@ const watchPage = (): void => {
 };
 
 export function bindTap(node: HTMLElement, options: TapOptions): void {
-  watchPage();
+  watchPointers();
   const holdMs = options.holdMs ?? HOLD_MS;
   let timer: number | undefined;
   let held = false;
+  /**
+   * Whether the press being lifted began here at all.
+   *
+   * A press swallowed as the second of two hurried taps never reached this
+   * control, and one that began beside a panel ends on whatever the panel was
+   * covering. Claiming the click for either would hand it to a button nobody
+   * pressed.
+   */
+  let began = false;
   let start: { x: number; y: number } | null = null;
   let lastTapAt = 0;
 
@@ -145,6 +224,7 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
   node.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     held = false;
+    began = true;
     start = { x: e.clientX, y: e.clientY };
     if (options.onHold) {
       node.classList.add('holding');
@@ -171,6 +251,8 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
   });
 
   node.addEventListener('pointerup', () => {
+    if (!began) return;
+    began = false;
     dealtWith = node;
     stopTimer();
     const pressed = start !== null;
@@ -181,6 +263,7 @@ export function bindTap(node: HTMLElement, options: TapOptions): void {
 
   const abandon = (): void => {
     stopTimer();
+    began = false;
     start = null;
   };
   node.addEventListener('pointercancel', abandon);

@@ -40,6 +40,7 @@ import { openHelp } from './ui/help.ts';
 import { buildMenu } from './ui/menu.ts';
 import { closeAllOverlays, closeTopOverlay, confirmPanel, onOverlayClose, onOverlayOpen, overlaysOpen, toast } from './ui/overlay.ts';
 import { PlayScreen } from './ui/play.ts';
+import { expectSecondTap, watchPointers } from './ui/pointer.ts';
 import { openSettings } from './ui/settings.ts';
 import { buildStats } from './ui/stats.ts';
 import { paintThemeToggles } from './ui/theme-toggle.ts';
@@ -131,6 +132,14 @@ class App implements AppContext {
       this.redrawMenuIfStale();
     });
 
+    /*
+     * What the finger is doing, from the first page rather than from the first
+     * control that binds a tap. Nothing on the main page binds one, so without
+     * this the opening gesture of a session is unknown to pointer.ts and the
+     * second half of a hurried tap on Resume went through to the board.
+     */
+    watchPointers();
+
     // A shared link names a puzzle outright; honour it instead of the menu.
     const linked = linkedPuzzle();
     clearPuzzleLink();
@@ -212,6 +221,9 @@ class App implements AppContext {
   }
 
   goMenu(): void {
+    // Before the flags move: a main page that was already up is only being
+    // drawn again, as it is for another board size, and arms nothing.
+    const came = !this.onMenu || this.play !== null;
     this.ticket += 1;
     // Read afresh, in case another copy of the game has recorded something.
     this.history = loadHistory();
@@ -225,6 +237,7 @@ class App implements AppContext {
     this.menuMark = pageMark();
     this.syncGuard();
     this.applyWakeLock();
+    if (came) expectSecondTap();
   }
 
   /*
@@ -247,6 +260,7 @@ class App implements AppContext {
     this.root.append(buildStats(this, level));
     this.syncGuard();
     this.applyWakeLock();
+    expectSecondTap();
   }
 
   /** Opened from a puzzle, Stats hands it back, rebuilt from its save; opened from the menu, back is the menu. */
@@ -303,6 +317,7 @@ class App implements AppContext {
     screen.attached();
     this.syncGuard();
     this.applyWakeLock();
+    expectSecondTap();
   }
 
   openHelp(): void {
@@ -341,6 +356,8 @@ class App implements AppContext {
       ),
     );
     this.syncGuard();
+    // The waiting page has a Cancel of its own where the finger just was.
+    expectSecondTap();
 
     void getPuzzle(id)
       .then((puzzle) => {
@@ -364,6 +381,7 @@ class App implements AppContext {
         screen.attached();
         this.syncGuard();
         this.applyWakeLock();
+        expectSecondTap();
 
         // Whichever one this level will hand out next, started now so the
         // worker has it ready rather than the player waiting for it.

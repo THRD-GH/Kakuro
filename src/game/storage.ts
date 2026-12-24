@@ -164,11 +164,20 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-function write(key: string, value: unknown): void {
+/**
+ * Whether it was written.
+ *
+ * A full quota throws, and private browsing refuses outright. The game plays
+ * on either way, but a caller that takes a refused write for a kept one is
+ * worse than one that forgets: it believes the stored game is its own doing,
+ * and puts that older board back over whatever is on the screen.
+ */
+function write(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Private browsing, or a full quota. The game still plays; it just forgets.
+    return false;
   }
 }
 
@@ -607,6 +616,13 @@ function saveComplete(save: SavedGame): boolean {
   return save.puzzle.solution.every((digit, i) => digit === 0 || save.values[i] === digit);
 }
 
+export interface SaveResult {
+  /** False when the browser refused it: a full quota, or private browsing. */
+  stored: boolean;
+  /** The game that had to go to make room, if there was one. */
+  pushedOut: PuzzleId | null;
+}
+
 /**
  * Keep an unfinished game, and say which one had to go to make room for it.
  * Losing the oldest game without a word was the kind of thing a player only
@@ -618,14 +634,20 @@ function saveComplete(save: SavedGame): boolean {
  * is ignored: a save planted with an old one would be the first thing pushed
  * out of the twelve.
  */
-export function putSave(save: SavedGame, savedAt = Date.now()): PuzzleId | null {
+export function putSave(save: SavedGame, savedAt = Date.now()): SaveResult {
   const table = loadSaves();
   table[historyKey(save.id)] = { ...save, savedAt };
 
   const ordered = Object.entries(table).sort((a, b) => (b[1].savedAt ?? 0) - (a[1].savedAt ?? 0));
-  write(KEY.save, Object.fromEntries(ordered.slice(0, MAX_SAVES)));
+  const stored = write(KEY.save, Object.fromEntries(ordered.slice(0, MAX_SAVES)));
   const pushedOut = ordered.slice(MAX_SAVES);
-  return pushedOut.length > 0 ? (pushedOut[pushedOut.length - 1][1].id ?? null) : null;
+  return {
+    stored,
+    // Nothing was written, so nothing was lost either: no word about a game
+    // being pushed out when the table on the player's phone has not moved.
+    pushedOut:
+      stored && pushedOut.length > 0 ? (pushedOut[pushedOut.length - 1][1].id ?? null) : null,
+  };
 }
 
 /**
@@ -637,16 +659,19 @@ export function putSave(save: SavedGame, savedAt = Date.now()): PuzzleId | null 
  * has been open is worth keeping all the same, so it is taken, and only when
  * the stored game stands in the same position and its clock is behind.
  */
-export function saveClock(game: SavedGame): void {
+export function saveClock(game: SavedGame): number | null {
   const table = loadSaves();
   const key = historyKey(game.id);
   const saved = table[key];
-  if (!saved || saved.elapsedMs >= game.elapsedMs) return;
+  if (!saved || saved.elapsedMs >= game.elapsedMs) return null;
   const same = (a: number[], b: number[]): boolean =>
     a.length === b.length && a.every((v, i) => v === b[i]);
-  if (!same(saved.values, game.values) || !same(saved.marks, game.marks)) return;
-  table[key] = { ...saved, elapsedMs: game.elapsedMs, savedAt: Date.now() };
-  write(KEY.save, table);
+  if (!same(saved.values, game.values) || !same(saved.marks, game.marks)) return null;
+  const savedAt = Date.now();
+  table[key] = { ...saved, elapsedMs: game.elapsedMs, savedAt };
+  // The stamp it went in under, so the page can know its own handiwork when it
+  // reads the table again; null when nothing was written at all.
+  return write(KEY.save, table) ? savedAt : null;
 }
 
 /**

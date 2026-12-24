@@ -1463,11 +1463,21 @@ export class PlayScreen {
    */
   private save(): void {
     if (!this.unsaved) {
-      saveClock(this.game.toSave());
+      const written = saveClock(this.game.toSave());
+      if (written !== null) this.readAt = written;
       return;
     }
     const stamp = Date.now();
-    const pushedOut = putSave(this.game.toSave(), stamp);
+    const { stored, pushedOut } = putSave(this.game.toSave(), stamp);
+    /*
+     * A write the browser refused, with a full quota or in private browsing,
+     * leaves everything as it was: the stored game is still the one this page
+     * last read, so `readAt` must not move, or the next look at it would be
+     * taken for another copy's work and put that older board over the entries
+     * on the screen. `unsaved` stays as well, so the next entry, or the next
+     * time the game is paused or left, tries again.
+     */
+    if (!stored) return;
     this.readAt = stamp;
     this.unsaved = false;
     if (pushedOut) {

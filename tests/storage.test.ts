@@ -34,11 +34,16 @@ import {
   unplayedNumbers,
 } from '../src/game/storage.ts';
 
-// A minimal localStorage, since node has none.
+// A minimal localStorage, since node has none. `refusing` is a phone with no
+// room left, which throws on every write.
 const store = new Map<string, string>();
+let refusing = false;
 (globalThis as { localStorage?: unknown }).localStorage = {
   getItem: (k: string) => store.get(k) ?? null,
-  setItem: (k: string, v: string) => void store.set(k, v),
+  setItem: (k: string, v: string) => {
+    if (refusing) throw new DOMException('quota', 'QuotaExceededError');
+    store.set(k, v);
+  },
   removeItem: (k: string) => void store.delete(k),
   clear: () => store.clear(),
   key: (i: number) => [...store.keys()][i] ?? null,
@@ -161,7 +166,7 @@ test('the thirteenth unfinished game pushes the oldest out, and says which', () 
   store.set(KEY, JSON.stringify(planted));
   assert.equal(unfinishedSaves().length, MAX_SAVES);
 
-  const pushedOut = putSave(game(MAX_SAVES + 1, 0));
+  const { pushedOut } = putSave(game(MAX_SAVES + 1, 0));
   assert.equal(pushedOut?.number, 1, 'the oldest is the one that goes, and it is named');
   assert.equal(unfinishedSaves().length, MAX_SAVES);
   assert.ok(
@@ -758,4 +763,32 @@ test('the mark of the main page moves only when what it shows moves', () => {
 
   recordFinish(id, 61_000, 0, 0);
   assert.notEqual(pageMark(), first, 'a puzzle finished in another copy shows too');
+});
+
+test('a save the browser refuses is not taken for written', () => {
+  store.clear();
+  const id = { size: 9 as const, level: 1 as const, number: 9 };
+  putSave({ id, ...saveBody({}) } as Parameters<typeof putSave>[0], 100);
+
+  refusing = true;
+  const refused = putSave({ id, ...saveBody({ elapsedMs: 9000 }) } as Parameters<typeof putSave>[0], 200);
+  assert.equal(refused.stored, false, 'the browser said no');
+  assert.equal(refused.pushedOut, null, 'and nothing was pushed out, since nothing was written');
+  assert.equal(
+    saveClock({ id, puzzle, values: new Array(81).fill(0), marks: new Array(81).fill(0), elapsedMs: 99_000, hints: 0, checks: 0 }),
+    null,
+    'a clock that could not be written is not one that was',
+  );
+  assert.equal(
+    JSON.parse(store.get(KEY) ?? '{}')['9-1-9'].savedAt,
+    100,
+    'and the stored game is still the one that was there',
+  );
+
+  // Room again: the next try goes in, which is what the page keeps `unsaved`
+  // for after a refusal.
+  refusing = false;
+  const taken = putSave({ id, ...saveBody({ elapsedMs: 9000 }) } as Parameters<typeof putSave>[0], 300);
+  assert.equal(taken.stored, true);
+  assert.equal(JSON.parse(store.get(KEY) ?? '{}')['9-1-9'].savedAt, 300);
 });

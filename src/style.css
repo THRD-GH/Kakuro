@@ -1516,6 +1516,18 @@ p {
   }
 }
 
+/*
+ * No shade at all behind the Solved box. What is behind it is the board that
+ * has just been finished, which is the point of finishing one, and dimming
+ * that to announce the win hides the one thing worth looking at. The panel has
+ * its own paper, a 2px ink frame and a hard shadow, so it reads over a board of
+ * dark clue squares in either theme without help. The shade still fills the
+ * screen and still takes the taps, so closing it is unaffected.
+ */
+.shade.undimmed {
+  background: transparent;
+}
+
 .panel {
   width: min(100%, 32rem);
   max-height: 86vh;

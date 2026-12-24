@@ -329,6 +329,22 @@ so neither gives anything away.
 Neither is coloured *ink*: a clue square is the one place on the board with no
 contrast to spare, and green digits on the dark clue squares could not be read.
 
+The Solved box can be closed, by a tap beside it, by Escape or by the back
+gesture, and the finished board is then there to be looked at with its final
+time. Nothing of the game is left on it: the combination table folds away as the
+box opens, and the hint note went with the move that finished the puzzle.
+Nothing on the box or beside it answers for its first 400 ms, counted from the
+first frame that shows it, so the second half of a hurried double press cannot
+close it unread, and a press that began on a key the box arrived over belongs to
+that key however long it was held, not to the box. The page behind is not
+dimmed, since the fireworks darken their own sky and clear it as they finish, so
+the board appears with the last of the show. Nothing on the finished board can be
+changed: digits, marks, Clear, Undo, Redo, Check and Hint all do nothing, while
+the board can still be zoomed and panned, and it neither moves nor changes size
+as the box comes and goes. The ways on are the arrow to the menu, Next puzzle,
+and Restart from the puzzle menu. Leaving stores nothing and the menu offers
+nothing to carry on with, since the puzzle is finished and out of the pool.
+
 Solving a puzzle puts on about eight seconds of fireworks above a dojo — the
 belts are judo's, so the celebration is too. The dojo is a line drawing in the
 theme's ink on the panel's paper, with a hint of the house colours: its roofs
@@ -352,8 +368,9 @@ rockets flying out almost flat to reach them; now the direction comes first, and
 a test holds every rocket to the angle. It never plays when the device asks for
 reduced motion: the stylesheet stills CSS animation for that, but a canvas is
 drawn by script and has to check for itself. Reopening a puzzle that was
-already finished shows the panel without it, and leaving for the next puzzle
-stops a show that is still going.
+already finished shows the panel without it, and a show that is still going
+stops with the panel, whether that is a tap beside it, Escape, the back gesture
+or leaving for the next puzzle.
 
 There is no switch for it. The show is short, it goes on behind the panel
 rather than over it, and a device that asks for less motion gets none, so

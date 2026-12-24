@@ -31,7 +31,7 @@ import { clearerEnd, placeOverBoard, roomBeside } from './hint-place.ts';
 import type { Box } from './keep-clear.ts';
 import { digitOf } from './keys.ts';
 import { DOUBLE_MS, bindPan, bindTap } from './pointer.ts';
-import { closeTopOverlay, confirmPanel, openOverlay, toast } from './overlay.ts';
+import { closeTopOverlay, confirmPanel, openOverlay, TAP_GUARD_MS, toast } from './overlay.ts';
 import { themeToggle } from './theme-toggle.ts';
 
 /**
@@ -321,6 +321,18 @@ export class PlayScreen {
     const overlays = this.node.querySelector<HTMLElement>('.board-overlays');
     const bar = this.node.querySelector<HTMLElement>('.combos-wrap');
     if (!area || !pane || !overlays || !bar) return;
+    /*
+     * A finished board keeps the place it was played in. The solve folds the
+     * table away, and letting the dodge see that would hand the strip it stood
+     * in back to the board, sliding the whole grid down to the middle of the
+     * window as the box opened. So the board area is left exactly as the last
+     * move left it and the strip the table had stays reserved and empty: a
+     * board, and a large one above all, stays where it was played.
+     */
+    if (this.finished) {
+      this.placeHint();
+      return;
+    }
     // Beside the board, in the column, there is nothing to dodge.
     if (!overlays.contains(bar)) {
       area.classList.remove('combos-high', 'combos-over');
@@ -549,6 +561,10 @@ export class PlayScreen {
     this.tableButton = tool('session', 'Table', false, tableIcon());
     this.tableButton.setAttribute('aria-pressed', 'false');
     this.tableButton.addEventListener('click', () => {
+      // Like Check, Hint and pause, it does nothing once the puzzle is solved.
+      // Without this the press would flip the stored setting with nothing to
+      // show for it, and the next puzzle would open without its table.
+      if (this.finished) return;
       this.app.settings.showCombos = !this.app.settings.showCombos;
       saveSettings(this.app.settings);
       this.applyCombosSetting();
@@ -600,7 +616,8 @@ export class PlayScreen {
   }
 
   private applyCombosSetting(): void {
-    const open = this.app.settings.showCombos;
+    // Never over a finished board, whatever the setting says: see `win`.
+    const open = this.app.settings.showCombos && !this.finished;
     const bar = this.node.querySelector<HTMLElement>('.combos-wrap');
     bar?.classList.toggle('folded', !open);
     this.dodgeCombos();
@@ -1121,6 +1138,15 @@ export class PlayScreen {
     this.claim.setAttribute('aria-live', 'polite');
 
     /*
+     * Nothing of the game on the finished board. The hint note went with the
+     * move that finished the puzzle; the table is folded away here, and the
+     * setting itself is left alone, so the next puzzle opens with it back. The
+     * board under the box is then the grid and its clock, which is what there
+     * is to look at.
+     */
+    this.applyCombosSetting();
+
+    /*
      * Not under the finger. The last digit goes in on a press, and a panel
      * that opened on that same press would open beneath the finger that made
      * it, so the second half of a double-tap — which is how a digit is forced
@@ -1166,8 +1192,20 @@ export class PlayScreen {
       ),
       {
         title: 'Solved',
-        dismissable: false,
-        onDismiss: () => this.app.goMenu(),
+        /*
+         * Over the finished board rather than a dimmed one. Seeing what you
+         * have just finished is the point of finishing it, and the fireworks
+         * darken their own sky and clear it as they end, so the board arrives
+         * with the last of the show. A tap beside the box, Escape or the back
+         * gesture closes it; the second back leaves.
+         */
+        shadeClass: 'undimmed',
+        guardMs: TAP_GUARD_MS,
+        // However it went, the reading is over and the sky can be put away.
+        onClosed: () => {
+          this.stopFireworks?.();
+          this.stopFireworks = null;
+        },
         actions: [
           { label: 'Menu', onClick: () => this.app.goMenu() },
           {
@@ -1240,6 +1278,8 @@ export class PlayScreen {
       this.claim.textContent = `${'★'.repeat(this.game.puzzle.difficulty)}${'☆'.repeat(6 - this.game.puzzle.difficulty)} · ${this.game.puzzle.size}×${this.game.puzzle.size}`;
       this.claim.removeAttribute('aria-live');
       this.app.applyWakeLock();
+      // Folded away by the solve; the setting it was folded against still holds.
+      this.applyCombosSetting();
     }
     if (!this.paused) this.game.start();
     this.board.clearSpotlight();

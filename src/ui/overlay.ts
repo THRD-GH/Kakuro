@@ -26,6 +26,36 @@ export function onOverlayClose(fn: () => void): void {
   closeHandlers.push(fn);
 }
 
+/**
+ * How long a panel that asks for it ignores presses after it appears.
+ *
+ * A panel opens because of a press, and it opens under the finger that made
+ * it. The Solved box is the plain case: the last digit goes in, the box
+ * arrives a moment later, and the second half of a hurried double press, which
+ * is already on its way, lands on whatever has moved into that spot. On a
+ * phone that is the box's own buttons or the shade beside them, so the box is
+ * gone before it was read and the player never saw what they finished in.
+ *
+ * Matched to the double-press window in pointer.ts: inside it a press belongs
+ * to the gesture that just happened rather than to what is now on screen.
+ */
+export const TAP_GUARD_MS = 400;
+
+/**
+ * Whether a press beside a panel is the player asking for it to go.
+ *
+ * `onShade` is whether the finger went down on the shade itself. A press that
+ * began on a key and lifted over the shade belongs to the key the panel
+ * arrived on top of, however long the finger was held there, and must not be
+ * read as a tap beside the panel. A press with no finger behind it, from a
+ * keyboard or a screen reader, has no starting place to judge and is meant.
+ */
+export const dismissesPanel = (press: {
+  guarding: boolean;
+  fromPointer: boolean;
+  onShade: boolean;
+}): boolean => !press.guarding && (!press.fromPointer || press.onShade);
+
 export interface PanelOptions {
   title: string;
   /** Shown under the title, in the quieter voice. */
@@ -36,8 +66,17 @@ export interface PanelOptions {
   dismissable?: boolean;
   /** Fired when the panel is dismissed, not when an action button closes it. */
   onDismiss?: () => void;
+  /** Fired once the panel has gone, whichever way it went. */
+  onClosed?: () => void;
   /** Extra class on the panel, for the ones that want their own shape. */
   panelClass?: string;
+  /** Extra class on the shade behind it, for the ones that leave the page clear. */
+  shadeClass?: string;
+  /**
+   * How long presses are ignored once it appears. Off by default; `TAP_GUARD_MS`
+   * for a panel that must be read before it can be closed.
+   */
+  guardMs?: number;
 }
 
 let dialogSerial = 0;
@@ -60,7 +99,7 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
     'aria-labelledby': titleId,
     ...(noteId ? { 'aria-describedby': noteId } : {}),
   });
-  const shade = el('div', { class: 'shade' }, panel);
+  const shade = el('div', { class: `shade${options.shadeClass ? ` ${options.shadeClass}` : ''}` }, panel);
 
   panel.append(
     el(
@@ -72,6 +111,32 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
     el('div', { class: 'panel-body' }, body),
   );
 
+  /*
+   * The tail of the gesture that opened the panel, swallowed on the way down
+   * and again when the browser makes a click of it, since preventDefault on a
+   * pointer event does not stop the click everywhere. Immediate, because the
+   * shade's own dismissal waits on the very same node.
+   */
+  const guardMs = options.guardMs ?? 0;
+  let guarding = guardMs > 0;
+  const hold = (e: Event): void => {
+    if (!guarding) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  if (guarding) {
+    shade.addEventListener('pointerdown', hold, true);
+    shade.addEventListener('click', hold, true);
+  }
+
+  /** Whether the finger whose click is coming went down on the shade. */
+  let onShade = false;
+  const watchPress = (e: PointerEvent): void => {
+    onShade = e.target === shade;
+  };
+  // Only a panel that can be dismissed asks the question, so only it listens.
+  if (options.dismissable !== false) document.addEventListener('pointerdown', watchPress, true);
+
   const overlay: Overlay = {
     shade,
     dismissable: options.dismissable !== false,
@@ -82,8 +147,10 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
     if (at < 0) return;
     stack.splice(at, 1);
     shade.remove();
+    document.removeEventListener('pointerdown', watchPress, true);
     for (const fn of closeHandlers) fn();
     if (reason === 'dismiss') options.onDismiss?.();
+    options.onClosed?.();
     if (previous && document.body.contains(previous)) previous.focus({ preventScroll: true });
   };
   overlay.close = close;
@@ -110,7 +177,9 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
 
   if (options.dismissable !== false) {
     shade.addEventListener('click', (e) => {
-      if (e.target === shade) close('dismiss');
+      if (e.target !== shade) return;
+      if (!dismissesPanel({ guarding, fromPointer: e.detail !== 0, onShade })) return;
+      close('dismiss');
     });
   }
 
@@ -135,6 +204,17 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
   document.body.append(shade);
   stack.push(overlay);
   for (const fn of openHandlers) fn();
+  /*
+   * Counted from the first frame that shows the panel. Laying it out can take a
+   * good part of the window on a phone, and the finger does not wait for it.
+   */
+  if (guarding) {
+    requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        guarding = false;
+      }, guardMs);
+    });
+  }
   const first = focusableIn(panel)[0];
   if (first) first.focus();
   else {

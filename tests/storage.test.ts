@@ -7,6 +7,7 @@ import {
   DEFAULT_SETTINGS,
   amendHistory,
   dropSave,
+  pageMark,
   recordStart,
   saveClock,
   savesChanged,
@@ -735,4 +736,26 @@ test('a storage event is ours when it is the saves, or the whole store going', (
   assert.equal(savesChanged(KEY), true);
   assert.equal(savesChanged(null), true);
   assert.equal(savesChanged('kk:v1:settings'), false);
+});
+
+test('the mark of the main page moves only when what it shows moves', () => {
+  store.clear();
+  const id = { size: 9 as const, level: 1 as const, number: 8 };
+  const first = pageMark();
+  assert.equal(pageMark(), first, 'nothing has happened, so nothing has moved');
+
+  putSave({ id, ...saveBody({}) } as Parameters<typeof putSave>[0], 100);
+  const parked = pageMark();
+  assert.notEqual(parked, first, 'a game parked in another copy shows on the page');
+
+  // The same game written again, further on: the page shows the same thing,
+  // but the mark moves with the stamp, which is the cheaper mistake of the two.
+  putSave({ id, ...saveBody({ elapsedMs: 9000 }) } as Parameters<typeof putSave>[0], 200);
+  assert.notEqual(pageMark(), parked);
+
+  dropSave(id);
+  assert.equal(pageMark(), first, 'and back to where it started when the game goes');
+
+  recordFinish(id, 61_000, 0, 0);
+  assert.notEqual(pageMark(), first, 'a puzzle finished in another copy shows too');
 });

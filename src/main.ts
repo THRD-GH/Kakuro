@@ -23,6 +23,7 @@ import {
   loadHistory,
   loadSaveFor,
   loadSettings,
+  pageMark,
   savesChanged,
   arrivingGames,
   mergeBackup,
@@ -116,17 +117,18 @@ class App implements AppContext {
       }
       this.play?.absorbSave();
       this.play?.resume();
-      // And the list the main page is showing, which another copy may have
-      // changed while this one sat here.
-      if (this.onMenu && this.play === null) this.absorb();
+      this.redrawMenuIfStale();
     });
     // Coming back from the page cache, which fires no visibilitychange.
     window.addEventListener('pageshow', (e) => {
-      if (e.persisted) this.play?.absorbSave();
+      if (!e.persisted) return;
+      this.play?.absorbSave();
+      this.redrawMenuIfStale();
     });
     // And two windows of it side by side, where neither is ever hidden.
     window.addEventListener('storage', (e) => {
       if (savesChanged(e.key)) this.play?.absorbSave();
+      this.redrawMenuIfStale();
     });
 
     // A shared link names a puzzle outright; honour it instead of the menu.
@@ -158,6 +160,31 @@ class App implements AppContext {
     if (!this.onMenu || this.play !== null) return;
     clear(this.root);
     this.root.append(buildMenu(this));
+    this.menuMark = pageMark();
+  }
+
+  /** What the stored games and the list looked like when this page was drawn. */
+  private menuMark = '';
+
+  /**
+   * The main page again, when another copy of the game has changed what it is
+   * showing.
+   *
+   * A page left open here went on offering "Resume" for a game solved in the
+   * other copy, and pressing it did nothing: the save it named had gone. The
+   * mark says whether anything the page shows has moved, so an ordinary turn
+   * away and back redraws nothing. Not under a panel the player has open, not
+   * over a puzzle being made, and the page keeps the place it was scrolled to,
+   * since a redraw is not something the player asked for.
+   */
+  private redrawMenuIfStale(): void {
+    if (!this.onMenu || this.play !== null) return;
+    if (overlaysOpen() > 0) return;
+    if (pageMark() === this.menuMark) return;
+    const place = window.scrollY;
+    this.history = loadHistory();
+    this.refreshMenu();
+    window.scrollTo(0, place);
   }
 
   reload(): void {
@@ -195,6 +222,7 @@ class App implements AppContext {
     this.statsReturn = null;
     clear(this.root);
     this.root.append(buildMenu(this));
+    this.menuMark = pageMark();
     this.syncGuard();
     this.applyWakeLock();
   }

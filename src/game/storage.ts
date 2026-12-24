@@ -649,6 +649,24 @@ export function saveClock(game: SavedGame): void {
   write(KEY.save, table);
 }
 
+/**
+ * A short mark of everything the main page shows of the stored games and the
+ * list of puzzles: which games are parked and when each was last written, and
+ * which puzzles are finished or back in the pool. Two marks that match mean a
+ * page drawn from the first is still the page the second would draw.
+ */
+export function pageMark(): string {
+  const games = Object.entries(loadSaves())
+    .map(([key, save]) => `${key}@${save.savedAt ?? 0}`)
+    .sort()
+    .join(',');
+  const puzzles = Object.entries(loadHistory())
+    .map(([key, record]) => `${key}:${record.finished ? 'f' : '-'}${record.released ? 'r' : ''}`)
+    .sort()
+    .join(',');
+  return `${games}|${puzzles}`;
+}
+
 /** Whether a `storage` event from another copy of the game touched the saves. */
 export function savesChanged(key: string | null): boolean {
   return key === null || key === KEY.save;

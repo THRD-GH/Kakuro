@@ -524,8 +524,13 @@ takes nothing in and writes nothing. The list of puzzles is never written as a
 whole from memory, which is what used to lose a puzzle solved in one copy the
 moment the other started one of its own: every change reads the list, changes
 the record it is about and writes that, and the main page, Stats and the choice
-of the next puzzle read it afresh. Settings are the exception, and the older
-copy can still put an earlier choice back.
+of the next puzzle read it afresh. A main page left open reads it again by
+itself, when a copy is shown again or hears another one write and anything it
+is showing has moved: it went on offering Resume for a game solved in the other
+copy, and pressing it did nothing. It keeps the place it was scrolled to doing
+so, and it waits if the player has a panel open over it. Settings are the
+exception to all of this, and the older copy can still put an earlier choice
+back.
 
 Since 22 December the game lives at `dandoku.com/kakuro/`, and
 `thrd-gh.github.io/Kakuro/` is an address it has moved away from. A page

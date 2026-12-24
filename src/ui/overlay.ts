@@ -55,18 +55,27 @@ export interface Press {
  * Whether the click of a press reaches the panel.
  *
  * Judged by where and when the press BEGAN, never by when its click arrived.
- * A finger that went down inside the guarded moment and lifted after it is
- * still the tail of the gesture that opened the panel, and so is one that went
- * down on a key the panel then arrived over, however long it was held there.
- * Asking the question at the click let both of those through: on a phone the
- * keys sit under the box's own Menu, so a second press on the digit just typed
- * had the player on the main page without having read the box.
+ * Asking at the click let a finger that went down inside the guarded moment
+ * and lifted after it through, onto whatever had moved under it.
+ *
+ * Two presses never reach the panel. One that began on the shade while the
+ * panel was still guarding: that is the ground beside the box, where the tail
+ * of a hurried double press lands, and answering it would take the box away
+ * before it was read. And one that began outside the panel altogether: that is
+ * the finger that went down on a key the panel then arrived over, however long
+ * it was held there.
+ *
+ * The panel's own buttons answer from the first moment it is on screen. The
+ * Solved box waits 480 ms after the last digit for exactly that reason, so
+ * that nothing is in flight by the time it arrives, and a Menu that has to be
+ * pressed twice is the complaint that put the wait there. Guarding the buttons
+ * as well would bring that back.
  *
  * A click with no press behind it, from a keyboard or a screen reader, has no
  * finger to judge and is answered where it is read.
  */
 export const pressIsOurs = (press: Press | null): boolean =>
-  press !== null && press.inside && !press.guarded;
+  press !== null && press.inside && !(press.onShade && press.guarded);
 
 export interface PanelOptions {
   title: string;
@@ -147,11 +156,12 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
    * down and again when the browser makes a click of it, since preventDefault
    * on a pointer event does not stop the click everywhere. Immediate, because
    * the panel's buttons are under this node and the shade's own dismissal is
-   * on it.
+   * on it. On the way down only the shade is held: a press on a button is the
+   * player answering the panel and is let through from the first moment.
    */
   const hold = (e: Event): void => {
     if (e.type === 'pointerdown') {
-      if (!guarding) return;
+      if (!guarding || e.target !== shade) return;
     } else if ((e as MouseEvent).detail === 0 || pressIsOurs(press)) {
       return;
     }

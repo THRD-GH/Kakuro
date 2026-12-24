@@ -586,6 +586,38 @@ p {
   box-shadow: 0 0 0 var(--coral);
 }
 
+/*
+ * Resume and the finished board share one row where both of them fit, and
+ * fall below each other where they do not: two buttons of 9.5rem and the gap
+ * need 310px, so they sit side by side from 360px wide and stack under that.
+ * `flex-basis` rather than the width the button carries for the row alone.
+ */
+.carry-on {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.carry-on > .resume-open {
+  flex: 1 1 9.5rem;
+  width: auto;
+  margin-top: 0;
+}
+
+/* Beside Resume, the quieter of the two: the plain paper and frame of every
+ * other button, since Resume is what the main page is offering. */
+.resume-open.plain {
+  background: var(--panel);
+  border-color: var(--line);
+  color: inherit;
+  box-shadow: 4px 4px 0 var(--line);
+}
+
+.resume-open.plain:active {
+  box-shadow: 0 0 0 var(--line);
+}
+
 .menu-foot {
   text-align: center;
   color: var(--dim);

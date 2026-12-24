@@ -1,7 +1,7 @@
 import './kit/updates.css';
 import './style.css';
 import type { Level, PuzzleId, Size } from './core/types.ts';
-import { displayPuzzleId } from './core/types.ts';
+import { displayPuzzleId, formatPuzzleId } from './core/types.ts';
 import { getPuzzle, prefetch } from './game/generate.ts';
 import { registerServiceWorker } from './kit/updates.ts';
 import {
@@ -32,7 +32,7 @@ import {
   unplayedNumbers,
 } from './game/storage.ts';
 import type { History, Settings, Theme } from './game/storage.ts';
-import type { AppContext } from './ui/app-context.ts';
+import type { AppContext, FinishedBoard } from './ui/app-context.ts';
 import { clear, el, many, setThemeColour } from './kit/dom.ts';
 import { openHelp } from './ui/help.ts';
 import { buildMenu } from './ui/menu.ts';
@@ -67,6 +67,16 @@ class App implements AppContext {
   private root: HTMLElement;
   private play: PlayScreen | null = null;
   statsReturn: PuzzleId | null = null;
+  /*
+   * The board last finished, kept until another puzzle is on the screen.
+   *
+   * Solving a puzzle drops its save, so until now every way off the finished
+   * board — the menu, Stats and back, a mis-aimed press on the box — came
+   * back to an empty grid with the clock running, and the board just solved
+   * was gone. It is kept here instead, in memory only, and the main page
+   * offers it with a button of its own.
+   */
+  finishedBoard: FinishedBoard | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -128,6 +138,9 @@ class App implements AppContext {
   }
 
   reload(): void {
+    // The games in storage have just been replaced, so a board kept from
+    // before them is no longer one of them.
+    this.finishedBoard = null;
     this.absorb();
     this.goMenu();
   }
@@ -187,7 +200,55 @@ class App implements AppContext {
     const id = this.statsReturn;
     this.statsReturn = null;
     if (id === null) this.goMenu();
+    // A finished puzzle has no save to be rebuilt from, so Stats used to hand
+    // back an empty grid with the clock running. Every way out of Stats comes
+    // through here, the arrow, the button at the foot and the back gesture
+    // alike, so they all lead to the board as it was left.
+    else if (this.isKept(id)) this.showFinished();
     else this.playPuzzle(id);
+  }
+
+  private isKept(id: PuzzleId): boolean {
+    const kept = this.finishedBoard;
+    return kept !== null && formatPuzzleId(kept.save.id) === formatPuzzleId(id);
+  }
+
+  keepFinished(board: FinishedBoard): void {
+    this.finishedBoard = board;
+    this.statsReturn = null;
+  }
+
+  forgetFinished(): void {
+    this.finishedBoard = null;
+  }
+
+  /**
+   * The finished board again, built from what it was when it was solved: every
+   * digit, the final time, the clock standing, and nothing that can be
+   * changed. No box and no fireworks, which belong to the moment of winning,
+   * and nothing counted, timed or written down a second time. Whatever was
+   * changed in the meantime — the theme, the board and keypad settings, a
+   * turned phone — shows on it, because it is built afresh rather than kept.
+   */
+  showFinished(): void {
+    const kept = this.finishedBoard;
+    if (kept === null) {
+      this.goMenu();
+      return;
+    }
+    this.ticket += 1;
+    closeAllOverlays();
+    this.play?.destroy();
+    this.play = null;
+    this.onMenu = false;
+    this.statsReturn = null;
+    clear(this.root);
+    const screen = new PlayScreen(this, kept.save.id, kept.save.puzzle, kept.save, kept);
+    this.play = screen;
+    this.root.append(screen.node);
+    screen.attached();
+    this.syncGuard();
+    this.applyWakeLock();
   }
 
   openHelp(): void {
@@ -235,6 +296,13 @@ class App implements AppContext {
         if (save && !saveFitsPuzzle(save, puzzle)) {
           toast('That save was for a different grid, so this one starts empty.');
         }
+        /*
+         * The next puzzle is on the screen, so the board kept from the last
+         * one goes. Here rather than where the puzzle was asked for: a grid at
+         * the top belts takes a while to build, and a wait called off with
+         * Cancel must not cost the board.
+         */
+        this.finishedBoard = null;
         const screen = new PlayScreen(this, id, puzzle, save);
         this.play = screen;
         clear(this.root);
@@ -348,7 +416,9 @@ class App implements AppContext {
   }
 
   applyWakeLock(): void {
-    keepScreenAwake(this.settings.keepAwake && this.play !== null);
+    // Not for a finished board: there is nothing left to do on it, and a
+    // screen held awake over a grid nobody is playing is a flat battery.
+    keepScreenAwake(this.settings.keepAwake && this.play !== null && !this.play.revisited);
   }
 
   refreshBoard(): void {

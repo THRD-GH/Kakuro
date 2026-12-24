@@ -333,17 +333,40 @@ The Solved box can be closed, by a tap beside it, by Escape or by the back
 gesture, and the finished board is then there to be looked at with its final
 time. Nothing of the game is left on it: the combination table folds away as the
 box opens, and the hint note went with the move that finished the puzzle.
-Nothing on the box or beside it answers for its first 400 ms, counted from the
-first frame that shows it, so the second half of a hurried double press cannot
-close it unread, and a press that began on a key the box arrived over belongs to
-that key however long it was held, not to the box. The page behind is not
-dimmed, since the fireworks darken their own sky and clear it as they finish, so
-the board appears with the last of the show. Nothing on the finished board can be
-changed: digits, marks, Clear, Undo, Redo, Check and Hint all do nothing, while
-the board can still be zoomed and panned, and it neither moves nor changes size
-as the box comes and goes. The ways on are the arrow to the menu, Next puzzle,
-and Restart from the puzzle menu. Leaving stores nothing and the menu offers
-nothing to carry on with, since the puzzle is finished and out of the pool.
+Nothing beside the box answers for its first 400 ms, counted from the first
+frame that shows it, so the second half of a hurried double press cannot close it
+unread, and a press that began on a key the box arrived over belongs to that key
+however long it was held, not to the box. Its own buttons answer from the first
+moment: the box waits 480 ms after the last digit so that they can, and in the
+other games a menu button that had to be pressed twice was the complaint that put
+that wait there. The page behind is not dimmed, since the fireworks darken their
+own sky and clear it as they finish, so the board appears with the last of the
+show. Nothing on the finished board can be changed: digits, marks, Clear, Undo,
+Redo, Check and Hint all do nothing, while the board can still be zoomed and
+panned, and it neither moves nor changes size as the box comes and goes. The ways
+on are the arrow to the menu, Next puzzle, and Restart from the puzzle menu.
+
+The board itself is kept until another puzzle is on the screen. Solving a puzzle
+drops its save, so every way off the finished board used to lead back to an empty
+grid with the clock running: Stats and back handed one over, and a press on the
+box aimed at the digit underneath cost the board outright. The board last
+finished is now held in memory, and every way back leads to it. Stats returns to
+it by the arrow, the button at its foot and the back gesture alike, and the main
+page offers it beside Resume with a plain button of its own, "Finished board",
+which a screen reader hears with the puzzle's name. It comes back built afresh
+from what it was, so a theme, a setting or a turned phone shows on it: every
+digit, the final time, the clock standing, nothing that can be changed, no box
+and no fireworks, and nothing counted, timed or written down a second time. The
+strip the combination table stood in is reserved again as part of that, because a
+board left to centre itself where the strip had been came back 121 px down the
+pane from where it was played. It goes when the next puzzle stands on the screen,
+when it is restarted, or when the stored games are replaced from Settings; a
+puzzle whose building is called off with Cancel does not cost it, since it goes
+when the new board arrives rather than when it is asked for. Loading the page
+again loses it, which is the price of keeping it in memory alone: in storage it
+would take one of the twelve places kept for unfinished games, travel in the
+backup and in a shared link, and offer itself in a second copy of the game as
+something to carry on with.
 
 Solving a puzzle puts on about eight seconds of fireworks above a dojo — the
 belts are judo's, so the celebration is too. The dojo is a line drawing in the

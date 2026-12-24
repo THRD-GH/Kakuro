@@ -5,7 +5,7 @@ import type { Puzzle, PuzzleId } from '../core/types.ts';
 import { Game } from '../game/state.ts';
 import type { SavedGame } from '../game/storage.ts';
 import { MAX_SAVES, dropSave, puzzleLink, putSave, recordFinish, recordStart, saveSettings } from '../game/storage.ts';
-import type { AppContext } from './app-context.ts';
+import type { AppContext, FinishedBoard } from './app-context.ts';
 import { fireworks } from '../kit/fireworks.ts';
 import {
   backIcon,
@@ -145,6 +145,12 @@ export class PlayScreen {
   private ticker: number | null = null;
   private saveTimer: number | null = null;
   private finished = false;
+  /**
+   * Whether this screen is a finished board put back up to be looked at,
+   * rather than a puzzle being played. Nothing is recorded for it, and the
+   * screen is not held awake over it.
+   */
+  private lookingBack = false;
   /** Whether anything has happened on this board since the screen came up. */
   private touched = false;
   /** The wait between the last digit and the Solved panel. */
@@ -152,10 +158,24 @@ export class PlayScreen {
   /** Stops a fireworks show still running when the screen goes. */
   private stopFireworks: (() => void) | null = null;
 
-  constructor(app: AppContext, id: PuzzleId, puzzle: Puzzle, save: SavedGame | null) {
+  /**
+   * `settled` is the board as it was when it was solved, and handing one over
+   * is how the app asks for a finished board to be looked at again rather than
+   * for a puzzle to be played.
+   */
+  constructor(
+    app: AppContext,
+    id: PuzzleId,
+    puzzle: Puzzle,
+    save: SavedGame | null,
+    settled: FinishedBoard | null = null,
+  ) {
     this.app = app;
     this.game = new Game(id, puzzle, save);
-    app.history = recordStart(app.history, id);
+    this.lookingBack = settled !== null;
+    // A board being looked at again was counted when it was solved. Starting
+    // it again here would file a fresh attempt at a puzzle already finished.
+    if (settled === null) app.history = recordStart(app.history, id);
 
     this.board = new Board(this.game, app.settings, (cell) => this.select(cell));
     this.combos = new CombosBar(this.game, (run, mask) => {
@@ -277,6 +297,10 @@ export class PlayScreen {
     this.setZoom(puzzle.size >= 16 && window.innerWidth < 520);
     this.tick();
     this.ticker = window.setInterval(() => this.tick(), 500);
+    if (settled !== null) {
+      this.settle(settled);
+      return;
+    }
     if (this.game.complete) {
       this.win();
       return;
@@ -372,6 +396,35 @@ export class PlayScreen {
     // Folded, it asks nothing of the board and the grid centres as it always did.
     area.classList.toggle('combos-over', bar.offsetHeight > 0);
     this.placeHint();
+  }
+
+  /** Which end the table is standing at over the board, or null when it is not over it. */
+  private stripInPlace(): StripSide | null {
+    const area = this.node.querySelector<HTMLElement>('.board-area');
+    if (!area?.classList.contains('combos-over')) return null;
+    return area.classList.contains('combos-high') ? 'top' : 'bottom';
+  }
+
+  /**
+   * Put the board back at the end of its pane it was played at.
+   *
+   * The dodge leaves a finished board exactly where the last move left it, so
+   * the grid does not slide as the box opens. A board built again has no such
+   * history to leave alone: with the table folded from the start it would
+   * centre itself, 121px down the pane from where it was left on a 9x9, and
+   * further on a big one. So the strip the table stood in is reserved again.
+   * Only where the table would still be over the board: a phone turned on its
+   * side since puts it in the column beside it, where it asks nothing of the
+   * board at all.
+   */
+  private standBoard(strip: StripSide | null): void {
+    const area = this.node.querySelector<HTMLElement>('.board-area');
+    const overlays = this.node.querySelector<HTMLElement>('.board-overlays');
+    const bar = this.node.querySelector<HTMLElement>('.combos-wrap');
+    if (!area) return;
+    const over = strip !== null && overlays !== null && bar !== null && overlays.contains(bar);
+    area.classList.toggle('combos-over', over);
+    area.classList.toggle('combos-high', over && strip === 'top');
   }
 
   /** Where the cells an open hint is about are sitting, in window coordinates. */
@@ -1121,30 +1174,58 @@ export class PlayScreen {
    * that was already finished comes through here as well, and gets the panel
    * without the show.
    */
-  private win(celebrate = false): void {
-    if (this.finished) return;
+  /**
+   * The board as it stands once it is finished: the clock stopped, nothing
+   * more to be written into it, and the bar saying what it turned out to be.
+   *
+   * Nothing of the game is left on it. The hint note went with the move that
+   * finished the puzzle; the table is folded away here, and the setting itself
+   * is left alone, so the next puzzle opens with it back. What is left under
+   * the box is the grid and its clock, which is what there is to look at.
+   *
+   * Winning does this and then says so. A board put back up to be looked at
+   * again does this and no more: it was counted, timed and written down when
+   * it was solved, and none of that happens to it twice.
+   */
+  private settle(board: Pick<FinishedBoard, 'claim' | 'strip'>): void {
     this.finished = true;
     this.game.pause();
+    this.claim.textContent = board.claim;
+    this.standBoard(board.strip);
+    /*
+     * Drawn here as well, because a board built again from what it was has
+     * never been drawn: the grid is made empty and filled by painting it. The
+     * winning board is painted already and takes no harm from a second coat.
+     */
+    this.board.paint();
+    this.combos.refresh();
+    this.undoButton.disabled = !this.game.canUndo;
+    this.redoButton.disabled = !this.game.canRedo;
+    this.applyCombosSetting();
+  }
+
+  private win(celebrate = false): void {
+    if (this.finished) return;
+    const ground = new Solver(this.game.puzzle).grind();
+    const technique = ground.hardest ? TECHNIQUE_NAMES[ground.hardest] : 'Arithmetic alone';
+    const claim = `${technique} · ${this.game.puzzle.size}×${this.game.puzzle.size}`;
+    const strip = this.stripInPlace();
+    this.settle({ claim, strip });
     const ms = this.game.time;
 
     this.app.history = recordFinish(this.app.history, this.game.id, ms, this.game.hints, this.game.checks);
     dropSave(this.game.id);
     if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
     this.saveTimer = null;
-
-    const ground = new Solver(this.game.puzzle).grind();
-    const technique = ground.hardest ? TECHNIQUE_NAMES[ground.hardest] : 'Arithmetic alone';
-    this.claim.textContent = `${technique} · ${this.game.puzzle.size}×${this.game.puzzle.size}`;
     this.claim.setAttribute('aria-live', 'polite');
 
     /*
-     * Nothing of the game on the finished board. The hint note went with the
-     * move that finished the puzzle; the table is folded away here, and the
-     * setting itself is left alone, so the next puzzle opens with it back. The
-     * board under the box is then the grid and its clock, which is what there
-     * is to look at.
+     * The board is kept, in memory, until another puzzle is on the screen. The
+     * save has just gone, so without this every way off the board — the arrow,
+     * Stats and back, a press on the box aimed at a digit — came back to an
+     * empty grid with the clock running.
      */
-    this.applyCombosSetting();
+    this.app.keepFinished({ save: this.game.toSave(), claim, strip });
 
     /*
      * Not under the finger. The last digit goes in on a press, and a panel
@@ -1274,6 +1355,10 @@ export class PlayScreen {
     this.game.restart();
     if (solved) {
       this.finished = false;
+      // Played again from the start, so it is a game rather than a board being
+      // looked at, and there is nothing left to come back to.
+      this.lookingBack = false;
+      this.app.forgetFinished();
       this.game.resetClock();
       this.claim.textContent = `${'★'.repeat(this.game.puzzle.difficulty)}${'☆'.repeat(6 - this.game.puzzle.difficulty)} · ${this.game.puzzle.size}×${this.game.puzzle.size}`;
       this.claim.removeAttribute('aria-live');
@@ -1367,6 +1452,11 @@ export class PlayScreen {
 
   get puzzleId(): PuzzleId {
     return this.game.id;
+  }
+
+  /** A finished board being looked at again, not a puzzle being played. */
+  get revisited(): boolean {
+    return this.lookingBack;
   }
 
   flushSave(): void {

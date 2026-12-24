@@ -290,3 +290,27 @@ test('every keypad tap is one undo', () => {
   assert.equal(game.values[cell], 0);
   assert.equal(game.marks[cell], 0);
 });
+
+test('a solved game, saved and built again, is finished and keeps its time', () => {
+  // What the kept finished board rests on: the board comes back from its save
+  // complete, with the clock standing at the time it was solved in, and the
+  // puzzle is not timed or played a second time.
+  const game = newGame();
+  game.start();
+  for (const [cell, digit] of puzzle.solution.entries()) {
+    if (digit > 0) game.write(cell, digit, false);
+  }
+  assert.equal(game.complete, true);
+  game.pause();
+  const saved = game.toSave();
+  assert.ok(saved.elapsedMs >= 0);
+
+  const again = new Game(id, puzzle, saved);
+  assert.equal(again.complete, true);
+  assert.deepEqual(again.values, game.values);
+  // Nothing has started it, so the clock stands where the save left it.
+  assert.equal(again.time, saved.elapsedMs);
+  const was = again.time;
+  for (let i = 0; i < 2_000_000; i++) void i;
+  assert.equal(again.time, was);
+});

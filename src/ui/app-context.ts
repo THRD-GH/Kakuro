@@ -1,5 +1,26 @@
 import type { Level, PuzzleId, Size } from '../core/types.ts';
-import type { History, Settings, Theme } from '../game/storage.ts';
+import type { History, SavedGame, Settings, Theme } from '../game/storage.ts';
+
+/**
+ * The board last finished, waiting to be looked at again.
+ *
+ * Held in memory and nowhere else. Stored, it would take one of the twelve
+ * places kept for unfinished games, travel in the backup and in a link, and
+ * turn up in a second copy of the game as something to carry on with. The
+ * price is that loading the page again loses it, which is what happens today.
+ */
+export interface FinishedBoard {
+  /** The game as it stood when it was solved: every digit, its marks and its final time. */
+  save: SavedGame;
+  /** What the bar said beside the puzzle's name: the hardest thing it asked for, and the board. */
+  claim: string;
+  /**
+   * Which end of the board the combination table stood at, so the board comes
+   * back where it was left rather than where an empty strip would put it, or
+   * null when nothing stood over the board at all.
+   */
+  strip: 'top' | 'bottom' | null;
+}
 
 /** What the screens are allowed to ask of the app shell. */
 export interface AppContext {
@@ -22,6 +43,14 @@ export interface AppContext {
   /** Repaint the board in place, after a highlighting setting changes. */
   refreshBoard(): void;
   goMenu(): void;
+  /** The finished board waiting to be looked at again, or null when there is none. */
+  readonly finishedBoard: FinishedBoard | null;
+  /** Keep the board just finished, so that every way back leads to it. */
+  keepFinished(board: FinishedBoard): void;
+  /** Put the kept finished board back on the screen, frozen as it was left. */
+  showFinished(): void;
+  /** Forget the kept finished board, because the puzzle it holds has been started again. */
+  forgetFinished(): void;
   /** The puzzle Stats was opened from, to hand back on the way out; null when it came from the menu. */
   statsReturn: PuzzleId | null;
   /** Open Stats on a belt, from the menu or from inside a puzzle. */

@@ -59,21 +59,41 @@ export function buildMenu(app: AppContext): HTMLElement {
   /*
    * Under the levels, not over them: see `.resume-open` in the stylesheet.
    * One game goes straight back to it, as killer does; several open the
-   * picker, where each has its bin.
+   * picker, where each has its bin. Beside it, when there is one, the board
+   * last finished: it is kept until another puzzle is opened, and this is the
+   * way back to it from here. Resume stays the main thing, so the finished
+   * board is the plain one of the two, and they share the row wherever both
+   * of them fit on it.
    */
   const parked = unfinishedSaves();
-  if (parked.length > 0) {
-    const resume = el('button', {
-      class: 'resume-open',
-      type: 'button',
-      text: parked.length === 1 ? `Resume ${displayPuzzleId(parked[0].id)}` : `${parked.length} unfinished games`,
-    });
-    resume.addEventListener('click', () => {
-      const saves = unfinishedSaves();
-      if (saves.length === 1) app.playPuzzle(saves[0].id);
-      else if (saves.length > 1) openResumePicker(app, () => app.goMenu());
-    });
-    node.append(resume);
+  const kept = app.finishedBoard;
+  if (parked.length > 0 || kept !== null) {
+    const row = el('div', { class: 'carry-on' });
+    if (parked.length > 0) {
+      const resume = el('button', {
+        class: 'resume-open',
+        type: 'button',
+        text: parked.length === 1 ? `Resume ${displayPuzzleId(parked[0].id)}` : `${parked.length} unfinished games`,
+      });
+      resume.addEventListener('click', () => {
+        const saves = unfinishedSaves();
+        if (saves.length === 1) app.playPuzzle(saves[0].id);
+        else if (saves.length > 1) openResumePicker(app, () => app.goMenu());
+      });
+      row.append(resume);
+    }
+    if (kept !== null) {
+      const again = el('button', {
+        class: 'resume-open plain',
+        type: 'button',
+        text: 'Finished board',
+        // The words alone say which board only to somebody looking at it.
+        'aria-label': `Finished board ${displayPuzzleId(kept.save.id)}`,
+      });
+      again.addEventListener('click', () => app.showFinished());
+      row.append(again);
+    }
+    node.append(row);
   }
 
   // A block at the foot, so that with a picture behind the menu the build

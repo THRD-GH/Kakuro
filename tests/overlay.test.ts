@@ -1,33 +1,38 @@
-// Which presses close a panel, and which belong to the gesture that opened it.
+// Which presses reach a panel, and which belong to the gesture that opened it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dismissesPanel, TAP_GUARD_MS } from '../src/ui/overlay.ts';
+import { pressIsOurs, TAP_GUARD_MS } from '../src/ui/overlay.ts';
 import { DOUBLE_MS } from '../src/ui/pointer.ts';
 
-/** A tap beside a panel that has been up long enough to have been read. */
-const tap = { guarding: false, fromPointer: true, onShade: true };
+/** A finger down beside the panel, on the shade. */
+const beside = { inside: true, onShade: true, guarded: false };
+/** And one down on the panel itself, on a button. */
+const onThePanel = { inside: true, onShade: false, guarded: false };
 
-test('a tap beside the panel closes it', () => {
-  assert.equal(dismissesPanel(tap), true);
+test('a press that begins on a settled panel reaches it', () => {
+  assert.equal(pressIsOurs(beside), true);
+  assert.equal(pressIsOurs(onThePanel), true);
 });
 
-test('nothing counts while the panel is still guarding', () => {
-  assert.equal(dismissesPanel({ ...tap, guarding: true }), false);
-  // The hurried player's third tap is judged the same as the second.
-  assert.equal(dismissesPanel({ ...tap, guarding: true, onShade: true }), false);
+test('a press that begins while the panel is guarding never reaches it', () => {
+  assert.equal(pressIsOurs({ ...beside, guarded: true }), false);
+  assert.equal(pressIsOurs({ ...onThePanel, guarded: true }), false);
 });
 
-test('a press that began somewhere else does not close it', () => {
-  // The last digit, held down: the finger went on a key, the box opened over
-  // it, and the click arrives when the finger lifts, whenever that is.
-  assert.equal(dismissesPanel({ guarding: false, fromPointer: true, onShade: false }), false);
+test('when it lifts makes no difference, only when it began', () => {
+  // The same press, held until long after the guard has gone: the click it
+  // sends then is still the tail of the gesture that opened the panel.
+  const held = { ...onThePanel, guarded: true };
+  assert.equal(pressIsOurs(held), false);
 });
 
-test('a keyboard or screen reader press has no starting place, and is meant', () => {
-  assert.equal(dismissesPanel({ guarding: false, fromPointer: false, onShade: false }), true);
-  // Still not while the panel is guarding.
-  assert.equal(dismissesPanel({ guarding: true, fromPointer: false, onShade: false }), false);
+test('a press that began somewhere else does not reach the panel', () => {
+  // The finger went down on a key and the panel arrived over it. However long
+  // it is held, the click belongs to the key.
+  assert.equal(pressIsOurs({ inside: false, onShade: false, guarded: false }), false);
+  // And a click with no press at all behind it inside the panel's life.
+  assert.equal(pressIsOurs(null), false);
 });
 
 test('the guard window is the double-press window', () => {

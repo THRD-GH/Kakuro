@@ -41,20 +41,32 @@ export function onOverlayClose(fn: () => void): void {
  */
 export const TAP_GUARD_MS = 400;
 
-/**
- * Whether a press beside a panel is the player asking for it to go.
- *
- * `onShade` is whether the finger went down on the shade itself. A press that
- * began on a key and lifted over the shade belongs to the key the panel
- * arrived on top of, however long the finger was held there, and must not be
- * read as a tap beside the panel. A press with no finger behind it, from a
- * keyboard or a screen reader, has no starting place to judge and is meant.
- */
-export const dismissesPanel = (press: {
-  guarding: boolean;
-  fromPointer: boolean;
+/** The press a click came from: where the finger went down, and when. */
+export interface Press {
+  /** Whether it went down on the panel or on the shade around it. */
+  inside: boolean;
+  /** Whether it went down on the shade itself, beside the panel. */
   onShade: boolean;
-}): boolean => !press.guarding && (!press.fromPointer || press.onShade);
+  /** Whether the panel was still guarding at that moment. */
+  guarded: boolean;
+}
+
+/**
+ * Whether the click of a press reaches the panel.
+ *
+ * Judged by where and when the press BEGAN, never by when its click arrived.
+ * A finger that went down inside the guarded moment and lifted after it is
+ * still the tail of the gesture that opened the panel, and so is one that went
+ * down on a key the panel then arrived over, however long it was held there.
+ * Asking the question at the click let both of those through: on a phone the
+ * keys sit under the box's own Menu, so a second press on the digit just typed
+ * had the player on the main page without having read the box.
+ *
+ * A click with no press behind it, from a keyboard or a screen reader, has no
+ * finger to judge and is answered where it is read.
+ */
+export const pressIsOurs = (press: Press | null): boolean =>
+  press !== null && press.inside && !press.guarded;
 
 export interface PanelOptions {
   title: string;
@@ -111,16 +123,38 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
     el('div', { class: 'panel-body' }, body),
   );
 
-  /*
-   * The tail of the gesture that opened the panel, swallowed on the way down
-   * and again when the browser makes a click of it, since preventDefault on a
-   * pointer event does not stop the click everywhere. Immediate, because the
-   * shade's own dismissal waits on the very same node.
-   */
   const guardMs = options.guardMs ?? 0;
   let guarding = guardMs > 0;
+
+  /*
+   * Every press is written down as it lands, before anything on the panel
+   * hears of it, so that its click can be judged by where and when the finger
+   * went down. On the document, because the press that matters most is the one
+   * that began on a key before this panel arrived over it.
+   */
+  let press: Press | null = null;
+  const watchPress = (e: PointerEvent): void => {
+    press = {
+      inside: shade.contains(e.target as Node),
+      onShade: e.target === shade,
+      guarded: guarding,
+    };
+  };
+  document.addEventListener('pointerdown', watchPress, true);
+
+  /*
+   * And the tail of the gesture that opened the panel, swallowed on the way
+   * down and again when the browser makes a click of it, since preventDefault
+   * on a pointer event does not stop the click everywhere. Immediate, because
+   * the panel's buttons are under this node and the shade's own dismissal is
+   * on it.
+   */
   const hold = (e: Event): void => {
-    if (!guarding) return;
+    if (e.type === 'pointerdown') {
+      if (!guarding) return;
+    } else if ((e as MouseEvent).detail === 0 || pressIsOurs(press)) {
+      return;
+    }
     e.preventDefault();
     e.stopImmediatePropagation();
   };
@@ -128,14 +162,6 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
     shade.addEventListener('pointerdown', hold, true);
     shade.addEventListener('click', hold, true);
   }
-
-  /** Whether the finger whose click is coming went down on the shade. */
-  let onShade = false;
-  const watchPress = (e: PointerEvent): void => {
-    onShade = e.target === shade;
-  };
-  // Only a panel that can be dismissed asks the question, so only it listens.
-  if (options.dismissable !== false) document.addEventListener('pointerdown', watchPress, true);
 
   const overlay: Overlay = {
     shade,
@@ -178,7 +204,8 @@ export function openOverlay(body: HTMLElement, options: PanelOptions): HTMLEleme
   if (options.dismissable !== false) {
     shade.addEventListener('click', (e) => {
       if (e.target !== shade) return;
-      if (!dismissesPanel({ guarding, fromPointer: e.detail !== 0, onShade })) return;
+      // A keyboard or a screen reader has no finger to judge, and means it.
+      if (e.detail !== 0 && !(press !== null && press.onShade && pressIsOurs(press))) return;
       close('dismiss');
     });
   }

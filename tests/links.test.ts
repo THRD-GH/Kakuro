@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { decodePuzzle } from '../src/core/encode.ts';
 import { GENERATOR_VERSION } from '../src/core/generator.ts';
 import { Game } from '../src/game/state.ts';
-import { parsePuzzleLink, puzzleLink, recordFinish, saveFitsPuzzle } from '../src/game/storage.ts';
+import { parsePuzzleLink, puzzleLink, saveFitsPuzzle, withFinish } from '../src/game/storage.ts';
 import { SIZES, displayPuzzleId, formatPuzzleId } from '../src/core/types.ts';
 import type { Puzzle, PuzzleId } from '../src/core/types.ts';
 
@@ -87,12 +87,12 @@ test('replay stats keep the hints from the best time, not a running total', () =
   // Keyed through formatPuzzleId rather than a literal: the key gained a size
   // when boards became a choice, and a hard-coded one would only say so here.
   const key = formatPuzzleId(small);
-  const first = recordFinish({}, small, 12_000, 2, 1);
-  const slower = recordFinish(first, small, 20_000, 9, 9);
+  const first = withFinish({}, small, 12_000, 2, 1);
+  const slower = withFinish(first, small, 20_000, 9, 9);
   assert.equal(slower[key].hints, 2);
   assert.equal(slower[key].checks, 1);
   assert.equal(slower[key].bestMs, 12_000);
-  const faster = recordFinish(first, small, 8_000, 0, 0);
+  const faster = withFinish(first, small, 8_000, 0, 0);
   assert.equal(faster[key].hints, 0);
   assert.equal(faster[key].bestMs, 8_000);
 });

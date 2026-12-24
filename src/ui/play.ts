@@ -4,7 +4,17 @@ import { displayPuzzleId } from '../core/types.ts';
 import type { Puzzle, PuzzleId } from '../core/types.ts';
 import { Game } from '../game/state.ts';
 import type { SavedGame } from '../game/storage.ts';
-import { MAX_SAVES, dropSave, puzzleLink, putSave, recordFinish, recordStart, saveSettings } from '../game/storage.ts';
+import {
+  MAX_SAVES,
+  dropSave,
+  loadSaveFor,
+  puzzleLink,
+  putSave,
+  recordFinish,
+  recordStart,
+  saveClock,
+  saveSettings,
+} from '../game/storage.ts';
 import type { AppContext, FinishedBoard } from './app-context.ts';
 import { fireworks } from '../kit/fireworks.ts';
 import {
@@ -144,6 +154,14 @@ export class PlayScreen {
   private barWatch: ResizeObserver | null = null;
   private ticker: number | null = null;
   private saveTimer: number | null = null;
+  /**
+   * Whether anything has changed here since this copy last read or wrote the
+   * stored game. Two copies of one puzzle can be open at once, so a copy with
+   * nothing of its own to say must not write its board over a newer one.
+   */
+  private unsaved = false;
+  /** The stamp on the stored game this copy last read or wrote, to know its own hand. */
+  private readAt: number | null = null;
   private finished = false;
   /**
    * Whether this screen is a finished board put back up to be looked at,
@@ -151,8 +169,6 @@ export class PlayScreen {
    * screen is not held awake over it.
    */
   private lookingBack = false;
-  /** Whether anything has happened on this board since the screen came up. */
-  private touched = false;
   /** The wait between the last digit and the Solved panel. */
   private winTimer: number | null = null;
   /** Stops a fireworks show still running when the screen goes. */
@@ -175,7 +191,8 @@ export class PlayScreen {
     this.lookingBack = settled !== null;
     // A board being looked at again was counted when it was solved. Starting
     // it again here would file a fresh attempt at a puzzle already finished.
-    if (settled === null) app.history = recordStart(app.history, id);
+    if (settled === null) app.history = recordStart(id);
+    this.readAt = save?.savedAt ?? null;
 
     this.board = new Board(this.game, app.settings, (cell) => this.select(cell));
     this.combos = new CombosBar(this.game, (run, mask) => {
@@ -782,7 +799,6 @@ export class PlayScreen {
 
   private afterEdit(): void {
     this.hintDepth = 0;
-    this.touched = true;
     /*
      * A hint describes the board it was asked about. Writing a digit used to
      * clear it, but rubbing one out, undo and redo did not, so the note and
@@ -1213,7 +1229,7 @@ export class PlayScreen {
     this.settle({ claim, strip });
     const ms = this.game.time;
 
-    this.app.history = recordFinish(this.app.history, this.game.id, ms, this.game.hints, this.game.checks);
+    this.app.history = recordFinish(this.game.id, ms, this.game.hints, this.game.checks);
     dropSave(this.game.id);
     if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
     this.saveTimer = null;
@@ -1420,6 +1436,8 @@ export class PlayScreen {
 
   private queueSave(): void {
     if (this.finished) return;
+    // Everything that asks for a save has changed something.
+    this.unsaved = true;
     if (this.saveTimer !== null) return;
     this.saveTimer = window.setTimeout(() => {
       this.saveTimer = null;
@@ -1428,18 +1446,30 @@ export class PlayScreen {
   }
 
   /**
-   * Keep the game, unless it is a puzzle that was opened, looked at and left:
-   * those used to take a place among the twelve unfinished games, so a few
-   * minutes of looking around could push out real games. Anything written,
-   * pencilled, checked or hinted makes it a game, and so does a restart,
-   * whose empty board is deliberate and has a clock behind it.
+   * Keep the game, if there is a game here to keep.
+   *
+   * A puzzle that was opened, looked at and left is not one: those used to take
+   * a place among the twelve unfinished games, so a few minutes of looking
+   * around could push out real games. Anything written, pencilled, checked or
+   * hinted makes it a game, and so does a restart, whose empty board is
+   * deliberate and has a clock behind it. Nothing of that sort has happened
+   * while `unsaved` is false, so nothing is written.
+   *
+   * It used to go further and delete the stored game, which cost the player
+   * the lot: a second copy of the page with the puzzle merely open, closed an
+   * hour later, took the game played in the first copy with it. A copy with
+   * nothing of its own to say now says nothing, beyond the time it has been
+   * open, which `saveClock` takes only over the same position.
    */
   private save(): void {
-    if (!this.touched && this.game.untouched) {
-      dropSave(this.game.id);
+    if (!this.unsaved) {
+      saveClock(this.game.toSave());
       return;
     }
-    const pushedOut = putSave(this.game.toSave());
+    const stamp = Date.now();
+    const pushedOut = putSave(this.game.toSave(), stamp);
+    this.readAt = stamp;
+    this.unsaved = false;
     if (pushedOut) {
       // Twice as long as the ordinary word of what just happened: this one
       // says a game is gone, and it is the only notice of it there will be.
@@ -1466,6 +1496,53 @@ export class PlayScreen {
       this.saveTimer = null;
     }
     this.save();
+  }
+
+  /**
+   * Take in a game written by another copy of this page, before anything can
+   * be done in this one.
+   *
+   * Two copies of a puzzle can be open at once: the installed app and a
+   * forgotten tab, or two windows side by side. The one in front writes as it
+   * is played; the other wakes hours later holding an older board, and
+   * anything it writes then puts the newer game back as it was. So a copy
+   * being shown again, or hearing another write, reads what is stored first.
+   */
+  absorbSave(): void {
+    // A finished board takes nothing in and writes nothing. Its save has gone
+    // and its game is over.
+    if (this.finished) return;
+    const stored = loadSaveFor(this.game.id);
+    /*
+     * Nothing stored any more: solved, thrown away or pushed out in the other
+     * copy. The board here stays as it is, and writes nothing until something
+     * is entered in it, which is `unsaved` all over again.
+     */
+    if (stored === null) return;
+    // Our own handiwork, read or written here.
+    if (stored.savedAt !== undefined && stored.savedAt === this.readAt) return;
+    // A change of our own that is not written yet wins, and is written now.
+    if (this.unsaved) {
+      this.flushSave();
+      return;
+    }
+    this.readAt = stored.savedAt ?? null;
+    if (this.game.samePosition(stored)) {
+      // The same board, so there is nothing to take but the time, and that
+      // only if it is ahead of ours.
+      if (stored.elapsedMs > this.game.time) this.game.setClock(stored.elapsedMs);
+      this.tick();
+      return;
+    }
+    this.game.adopt(stored);
+    this.board.clearSpotlight();
+    this.shutHintNote();
+    this.board.paint();
+    this.combos.refresh();
+    this.dodgeCombos();
+    this.undoButton.disabled = !this.game.canUndo;
+    this.redoButton.disabled = !this.game.canRedo;
+    this.tick();
   }
 
   private leave(): void {

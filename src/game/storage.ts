@@ -261,19 +261,39 @@ export function saveHistory(history: History): void {
   write(KEY.history, history);
 }
 
-export function recordStart(history: History, id: PuzzleId): History {
-  const key = historyKey(id);
-  const entry = history[key];
-  if (entry?.startedAt) return history;
-  const next = {
-    ...history,
-    [key]: { ...entry, finished: entry?.finished ?? false, startedAt: Date.now() },
-  };
+/**
+ * Change the list of puzzles in storage, never the copy in memory.
+ *
+ * The list is read once when the game starts, so writing that copy back puts
+ * the list as it was then and wipes whatever another copy of the game has
+ * recorded since: a puzzle solved in one tab was gone from Stats as soon as
+ * the other opened a puzzle. Every change reads the list, changes the records
+ * it is about, writes it and hands back what was written, which is what the
+ * caller then holds. A change that finds nothing to do writes nothing.
+ *
+ * Only a restored backup writes a whole list of its own.
+ */
+export function amendHistory(change: (history: History) => History | null): History {
+  const stored = loadHistory();
+  const next = change(stored);
+  if (next === null) return stored;
   saveHistory(next);
   return next;
 }
 
-export function recordFinish(
+/** This puzzle marked as started, or null if it already was. */
+export function withStart(history: History, id: PuzzleId): History | null {
+  const key = historyKey(id);
+  const entry = history[key];
+  if (entry?.startedAt) return null;
+  return {
+    ...history,
+    [key]: { ...entry, finished: entry?.finished ?? false, startedAt: Date.now() },
+  };
+}
+
+/** This puzzle marked as finished, keeping the better of the two times. */
+export function withFinish(
   history: History,
   id: PuzzleId,
   ms: number,
@@ -283,7 +303,7 @@ export function recordFinish(
   const key = historyKey(id);
   const entry = history[key] ?? { finished: false };
   const best = entry.bestMs === undefined || ms < entry.bestMs;
-  const next = {
+  return {
     ...history,
     [key]: {
       ...entry,
@@ -296,8 +316,14 @@ export function recordFinish(
       checks: best ? checks : (entry.checks ?? checks),
     },
   };
-  saveHistory(next);
-  return next;
+}
+
+export function recordStart(id: PuzzleId): History {
+  return amendHistory((history) => withStart(history, id));
+}
+
+export function recordFinish(id: PuzzleId, ms: number, hints: number, checks: number): History {
+  return amendHistory((history) => withFinish(history, id, ms, hints, checks));
 }
 
 /** Put a puzzle back in the unplayed pool, as the bin in the picker does. */
@@ -586,14 +612,46 @@ function saveComplete(save: SavedGame): boolean {
  * Losing the oldest game without a word was the kind of thing a player only
  * finds out by missing it.
  */
-export function putSave(save: SavedGame): PuzzleId | null {
+/**
+ * `savedAt` is the stamp to write it under, so that a caller can know its own
+ * handiwork when it reads the table again. Any stamp the game itself carries
+ * is ignored: a save planted with an old one would be the first thing pushed
+ * out of the twelve.
+ */
+export function putSave(save: SavedGame, savedAt = Date.now()): PuzzleId | null {
   const table = loadSaves();
-  table[historyKey(save.id)] = { ...save, savedAt: Date.now() };
+  table[historyKey(save.id)] = { ...save, savedAt };
 
   const ordered = Object.entries(table).sort((a, b) => (b[1].savedAt ?? 0) - (a[1].savedAt ?? 0));
   write(KEY.save, Object.fromEntries(ordered.slice(0, MAX_SAVES)));
   const pushedOut = ordered.slice(MAX_SAVES);
   return pushedOut.length > 0 ? (pushedOut[pushedOut.length - 1][1].id ?? null) : null;
+}
+
+/**
+ * The clock alone, over a stored game in the same position.
+ *
+ * What a copy of the game writes when nothing has changed in it since it last
+ * read or wrote: the board it holds may be older than the stored one, and
+ * writing that would undo whatever was played in the other copy. The time it
+ * has been open is worth keeping all the same, so it is taken, and only when
+ * the stored game stands in the same position and its clock is behind.
+ */
+export function saveClock(game: SavedGame): void {
+  const table = loadSaves();
+  const key = historyKey(game.id);
+  const saved = table[key];
+  if (!saved || saved.elapsedMs >= game.elapsedMs) return;
+  const same = (a: number[], b: number[]): boolean =>
+    a.length === b.length && a.every((v, i) => v === b[i]);
+  if (!same(saved.values, game.values) || !same(saved.marks, game.marks)) return;
+  table[key] = { ...saved, elapsedMs: game.elapsedMs, savedAt: Date.now() };
+  write(KEY.save, table);
+}
+
+/** Whether a `storage` event from another copy of the game touched the saves. */
+export function savesChanged(key: string | null): boolean {
+  return key === null || key === KEY.save;
 }
 
 export function dropSave(id: PuzzleId): void {

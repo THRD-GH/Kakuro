@@ -23,6 +23,7 @@ import {
   loadHistory,
   loadSaveFor,
   loadSettings,
+  savesChanged,
   arrivingGames,
   mergeBackup,
   saveSettings,
@@ -101,9 +102,31 @@ class App implements AppContext {
       }
       this.play?.handleKey(e);
     });
+    /*
+     * A page going out of sight writes what is waiting at once, since a phone
+     * may stop it where it stands and never let its timers run again. A page
+     * coming back reads first: another copy of the game may have been played
+     * in the meantime, and anything this one wrote over it would put the game
+     * back as this one last saw it.
+     */
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.play?.pause();
-      else this.play?.resume();
+      if (document.hidden) {
+        this.play?.pause();
+        return;
+      }
+      this.play?.absorbSave();
+      this.play?.resume();
+      // And the list the main page is showing, which another copy may have
+      // changed while this one sat here.
+      if (this.onMenu && this.play === null) this.absorb();
+    });
+    // Coming back from the page cache, which fires no visibilitychange.
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) this.play?.absorbSave();
+    });
+    // And two windows of it side by side, where neither is ever hidden.
+    window.addEventListener('storage', (e) => {
+      if (savesChanged(e.key)) this.play?.absorbSave();
     });
 
     // A shared link names a puzzle outright; honour it instead of the menu.
@@ -163,6 +186,8 @@ class App implements AppContext {
 
   goMenu(): void {
     this.ticket += 1;
+    // Read afresh, in case another copy of the game has recorded something.
+    this.history = loadHistory();
     closeAllOverlays();
     this.play?.destroy();
     this.play = null;
@@ -182,6 +207,7 @@ class App implements AppContext {
    */
   goStats(level: Level): void {
     this.ticket += 1;
+    this.history = loadHistory();
     const from = this.play?.puzzleId ?? null;
     this.play?.flushSave();
     closeAllOverlays();
@@ -351,6 +377,9 @@ class App implements AppContext {
   private onDeck = new Map<string, number>();
 
   playRandom(level: Level): void {
+    // Which numbers are still unplayed is the stored list's to say, not this
+    // copy's: another may have finished half the belt since this page opened.
+    this.history = loadHistory();
     const size = this.size;
     const key = `${size}-${level}`;
     const from = this.choosableNumbers(size, level);

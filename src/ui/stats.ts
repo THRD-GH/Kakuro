@@ -2,11 +2,11 @@ import type { Level, PuzzleId, Size } from '../core/types.ts';
 import { LEVELS, SIZES, SIZE_LABELS, displayPuzzleId, parsePuzzleId } from '../core/types.ts';
 import type { PuzzleRecord } from '../game/storage.ts';
 import {
+  amendHistory,
   finishedCount,
   poolStats,
   releasePuzzle,
   resetPool,
-  saveHistory,
   totalStats,
   unfinishedSaves,
 } from '../game/storage.ts';
@@ -162,8 +162,7 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
        */
       if (state === 'solved') {
         const back = (): void => {
-          app.history = releasePuzzle(app.history, id);
-          saveHistory(app.history);
+          app.history = amendHistory((history) => releasePuzzle(history, id));
           draw();
           toast(`${displayPuzzleId(id)} is back in the pool.`);
         };
@@ -208,8 +207,7 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
       'Its history goes, best times with it, and every puzzle is unplayed again. Unfinished games stay where they are.',
       'Reset',
       () => {
-        app.history = resetPool(app.history, { size, level });
-        saveHistory(app.history);
+        app.history = amendHistory((history) => resetPool(history, { size, level }));
         draw();
         toast('Reset.');
       },

@@ -314,3 +314,47 @@ test('a solved game, saved and built again, is finished and keeps its time', () 
   for (let i = 0; i < 2_000_000; i++) void i;
   assert.equal(again.time, was);
 });
+
+test('a game taken in from another copy of the page', () => {
+  // The forgotten tab, shown again: it holds an older board, and what it must
+  // do is take in the newer one rather than write its own over it.
+  const mine = newGame();
+  mine.start();
+  const cell = firstAnswerCell();
+  mine.write(cell, 5, false);
+
+  const theirs = new Game(id, puzzle);
+  const second = puzzle.solution.findIndex((d, i) => d > 0 && i !== cell);
+  theirs.write(cell, puzzle.solution[cell], false);
+  theirs.write(second, puzzle.solution[second], false);
+  theirs.hints = 2;
+  theirs.checks = 1;
+  theirs.elapsedMs = 90_000;
+  const save = theirs.toSave();
+
+  assert.equal(mine.samePosition(save), false);
+  mine.adopt(save);
+  assert.deepEqual(mine.values, theirs.values);
+  assert.deepEqual(mine.marks, theirs.marks);
+  assert.equal(mine.hints, 2);
+  assert.equal(mine.checks, 1);
+  assert.equal(mine.samePosition(save), true);
+  // Resume hands over no undo stack either.
+  assert.equal(mine.canUndo, false);
+  assert.equal(mine.canRedo, false);
+  // The clock came with it, and the game it was taken into is still running.
+  assert.ok(mine.time >= 90_000);
+  assert.equal(mine.running, true);
+
+  // A clock of its own, over the same board, leaves the board alone.
+  const board = mine.values.slice();
+  mine.setClock(120_000);
+  assert.ok(mine.time >= 120_000);
+  assert.deepEqual(mine.values, board);
+
+  // A paused game stays paused.
+  const parked = new Game(id, puzzle);
+  parked.adopt(save);
+  assert.equal(parked.running, false);
+  assert.equal(parked.time, 90_000);
+});

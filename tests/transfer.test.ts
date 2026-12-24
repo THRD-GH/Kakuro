@@ -42,7 +42,7 @@ function aDeviceWithGames(): void {
   store.clear();
   const id = { size: 9 as const, level: 1 as const, number: 4 };
   const puzzle = generatePuzzle(id);
-  saveHistory(recordFinish(loadHistory(), id, 61_000, 0, 0));
+  recordFinish(id, 61_000, 0, 0);
   putSave({
     id,
     puzzle,

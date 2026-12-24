@@ -5,7 +5,12 @@ import test from 'node:test';
 import { GENERATOR_VERSION, generatePuzzle } from '../src/core/generator.ts';
 import {
   DEFAULT_SETTINGS,
+  amendHistory,
   dropSave,
+  recordStart,
+  saveClock,
+  savesChanged,
+  withFinish,
   dropSavesFor,
   exportBackup,
   finishedCount,
@@ -548,16 +553,16 @@ test('a backup from before the toggle comes back in the theme it was taken in', 
 test('a released puzzle is back in the pool but keeps its best time, until it is solved again', () => {
   store.clear();
   const id = { size: 9 as const, level: 1 as const, number: 7 };
-  let history = recordFinish({}, id, 90000, 1, 0);
+  let history = recordFinish(id, 90000, 1, 0);
   assert.equal(unplayedNumbers(history, { size: 9, level: 1 }, 10).includes(7), false);
   assert.equal(finishedCount(history, { size: 9, level: 1 }, 10), 1);
 
-  history = releasePuzzle(history, id);
+  history = amendHistory((stored) => releasePuzzle(stored, id));
   assert.equal(unplayedNumbers(history, { size: 9, level: 1 }, 10).includes(7), true);
   assert.equal(finishedCount(history, { size: 9, level: 1 }, 10), 0);
   assert.equal(history['9-1-7']?.bestMs, 90000);
 
-  history = recordFinish(history, id, 95000, 0, 0);
+  history = recordFinish(id, 95000, 0, 0);
   assert.equal(history['9-1-7']?.released, false);
   assert.equal(history['9-1-7']?.bestMs, 90000);
   assert.equal(unplayedNumbers(history, { size: 9, level: 1 }, 10).includes(7), false);
@@ -650,4 +655,84 @@ test('nobody’s keypad moves by itself: a store from before the setting plays o
   store.clear();
   localStorage.setItem('kk:v1:settings', JSON.stringify({ landscapeSide: 'left' }));
   assert.equal(loadSettings().landscapeSide, 'left');
+});
+
+// ------------------------------------------------- the same game open twice
+
+test('a change here keeps what another copy of the game has recorded', () => {
+  store.clear();
+  const mine = { size: 9 as const, level: 1 as const, number: 1 };
+  const theirs = { size: 9 as const, level: 1 as const, number: 2 };
+
+  // This copy read the list when it opened, with nothing in it.
+  const readAtStart = loadHistory();
+  assert.deepEqual(Object.keys(readAtStart), []);
+  // The other copy then solved a puzzle.
+  recordFinish(theirs, 61_000, 0, 0);
+
+  // Writing the copy in memory would put the list back as it was read and
+  // take the other puzzle with it. Reading, changing and writing keeps both.
+  const after = amendHistory((stored) => withFinish(stored, mine, 90_000, 1, 0));
+  assert.deepEqual(Object.keys(after).sort(), ['9-1-1', '9-1-2']);
+  assert.deepEqual(Object.keys(loadHistory()).sort(), ['9-1-1', '9-1-2']);
+  assert.equal(after['9-1-2'].bestMs, 61_000);
+});
+
+test('a start that is already recorded writes nothing at all', () => {
+  store.clear();
+  const id = { size: 9 as const, level: 1 as const, number: 3 };
+  const first = recordStart(id);
+  const startedAt = first['9-1-3'].startedAt;
+  // Another copy records a finish between the two starts.
+  recordFinish({ size: 9, level: 1, number: 4 }, 12_000, 0, 0);
+  const second = recordStart(id);
+  assert.equal(second['9-1-3'].startedAt, startedAt, 'the first start stands');
+  assert.ok(second['9-1-4'], 'and the other copy is still there');
+});
+
+test('a copy with nothing to say writes its clock, and only over the same board', () => {
+  store.clear();
+  const id = { size: 9 as const, level: 1 as const, number: 5 };
+  const played = new Array(81).fill(0);
+  played[10] = 2;
+  const stored = { id, ...saveBody({ values: played.slice(), elapsedMs: 60_000, savedAt: 10 }) };
+  store.set(KEY, JSON.stringify({ '9-1-5': stored }));
+
+  // The same board, a clock further on: the time is taken, nothing else.
+  saveClock({ id, puzzle, values: played.slice(), marks: new Array(81).fill(0), elapsedMs: 75_000, hints: 0, checks: 0 });
+  const after = JSON.parse(store.get(KEY) ?? '{}')['9-1-5'];
+  assert.equal(after.elapsedMs, 75_000);
+  assert.deepEqual(after.values, played);
+
+  // A clock behind the stored one changes nothing.
+  saveClock({ id, puzzle, values: played.slice(), marks: new Array(81).fill(0), elapsedMs: 5_000, hints: 0, checks: 0 });
+  assert.equal(JSON.parse(store.get(KEY) ?? '{}')['9-1-5'].elapsedMs, 75_000);
+
+  /*
+   * And an older board, which is the copy that has been sitting in a forgotten
+   * tab: its clock is ahead, but writing it would put the empty board back
+   * over the digits played in the other copy. Nothing is written.
+   */
+  saveClock({ id, puzzle, values: new Array(81).fill(0), marks: new Array(81).fill(0), elapsedMs: 99_000, hints: 0, checks: 0 });
+  const untouched = JSON.parse(store.get(KEY) ?? '{}')['9-1-5'];
+  assert.equal(untouched.elapsedMs, 75_000);
+  assert.deepEqual(untouched.values, played);
+
+  // With nothing stored there is nothing to keep the clock of.
+  store.clear();
+  saveClock({ id, puzzle, values: played.slice(), marks: new Array(81).fill(0), elapsedMs: 75_000, hints: 0, checks: 0 });
+  assert.equal(store.get(KEY), undefined, 'a game that is gone is not written back');
+});
+
+test('a write knows its own stamp, whatever the game carries', () => {
+  store.clear();
+  const id = { size: 9 as const, level: 1 as const, number: 6 };
+  putSave({ id, ...saveBody({ savedAt: 5 }) } as Parameters<typeof putSave>[0], 4242);
+  assert.equal(JSON.parse(store.get(KEY) ?? '{}')['9-1-6'].savedAt, 4242);
+});
+
+test('a storage event is ours when it is the saves, or the whole store going', () => {
+  assert.equal(savesChanged(KEY), true);
+  assert.equal(savesChanged(null), true);
+  assert.equal(savesChanged('kk:v1:settings'), false);
 });

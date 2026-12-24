@@ -505,6 +505,28 @@ writes a history entry doing so, and it is not asked at all when the link
 would change nothing: a device that still has the game installed at the old
 address opens one on every launch.
 
+**The same game open twice** is the other thing a browser allows: the installed
+app and a forgotten tab, or two windows side by side. Both read and write the
+same games, so each has to watch what it writes. A copy going out of sight
+writes what is waiting at once, since a phone may stop it where it stands and
+never let its timers run again. A copy that has changed nothing since it last
+read or wrote the game writes nothing but the time it has been open, and that
+only over a stored game standing in the same position and only when the stored
+clock is behind, so a forgotten tab cannot put its older board over one that has
+been played since. Nor does it delete the stored game any more, which it used to
+do whenever its own board was empty: a second copy with the puzzle merely open,
+closed an hour later, took the whole game with it. A copy shown again, or one
+that hears another copy write, reads the stored game before anything can be done
+in it. The same position brings the clock alone; a different one brings the
+board, its marks, its time, its hints and its checks, as Resume does; a change
+of its own not yet written wins instead and is written; and a finished board
+takes nothing in and writes nothing. The list of puzzles is never written as a
+whole from memory, which is what used to lose a puzzle solved in one copy the
+moment the other started one of its own: every change reads the list, changes
+the record it is about and writes that, and the main page, Stats and the choice
+of the next puzzle read it afresh. Settings are the exception, and the older
+copy can still put an earlier choice back.
+
 Since 22 December the game lives at `dandoku.com/kakuro/`, and
 `thrd-gh.github.io/Kakuro/` is an address it has moved away from. A page
 served from there sends its visitor home as it starts, with this device's

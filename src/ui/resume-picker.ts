@@ -1,6 +1,6 @@
 import { displayPuzzleId } from '../core/types.ts';
 import type { SavedGame } from '../game/storage.ts';
-import { dropSave, forgetPuzzle, saveHistory, unfinishedSaves } from '../game/storage.ts';
+import { amendHistory, dropSave, forgetPuzzle, unfinishedSaves } from '../game/storage.ts';
 import type { AppContext } from './app-context.ts';
 import { BELTS } from './belt.ts';
 import { clear, el, formatDate, formatTime, timeAgo } from '../kit/dom.ts';
@@ -130,8 +130,7 @@ export function unfinishedRow(
       'Throw away',
       () => {
         dropSave(id);
-        app.history = forgetPuzzle(app.history, id);
-        saveHistory(app.history);
+        app.history = amendHistory((history) => forgetPuzzle(history, id));
         events.thrownAway();
         toast(`${displayPuzzleId(id)} thrown away`);
       },

@@ -260,6 +260,41 @@ export class Game {
     this.runningSince = null;
   }
 
+  /** Whether a stored game stands in the same position as this one, marks and all. */
+  samePosition(save: SavedGame): boolean {
+    const same = (a: number[], b: number[]): boolean =>
+      a.length === b.length && a.every((v, i) => v === b[i]);
+    return same(save.values, this.values) && same(save.marks, this.marks);
+  }
+
+  /** A clock taken from another copy of the game, still running if this one is. */
+  setClock(ms: number): void {
+    this.elapsedMs = ms;
+    if (this.runningSince !== null) this.runningSince = Date.now();
+  }
+
+  /**
+   * Take in a game written by another copy of this page: the board, its marks,
+   * its clock and its tally, with the undo stack dropped, which is what Resume
+   * hands over. A game that is running keeps running, a paused one stays
+   * paused, and nothing is written back from here.
+   */
+  adopt(save: SavedGame): void {
+    const usable = saveFitsPuzzle(save, this.puzzle);
+    if (!usable) return;
+    this.values = usable.values.slice();
+    this.marks = usable.marks.slice();
+    this.hints = usable.hints;
+    this.checks = usable.checks;
+    this.flagged.clear();
+    for (const cell of usable.flagged ?? []) {
+      if (this.values[cell] && this.values[cell] !== this.puzzle.solution[cell]) this.flagged.add(cell);
+    }
+    this.past.length = 0;
+    this.future.length = 0;
+    this.setClock(usable.elapsedMs);
+  }
+
   undo(): boolean {
     const previous = this.past.pop();
     if (!previous) return false;

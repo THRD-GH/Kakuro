@@ -545,9 +545,12 @@ class App implements AppContext {
   }
 
   applyWakeLock(): void {
-    // Not for a finished board: there is nothing left to do on it, and a
-    // screen held awake over a grid nobody is playing is a flat battery.
-    keepScreenAwake(this.settings.keepAwake && this.play !== null && !this.play.revisited);
+    // Not for a finished board, and not for a paused one: there is nothing to
+    // do on either, and a screen held awake over a grid nobody is playing is a
+    // flat battery. The kit lets it go after ten minutes untouched in any case.
+    keepScreenAwake(
+      this.settings.keepAwake && this.play !== null && !this.play.revisited && !this.play.onHold,
+    );
   }
 
   refreshBoard(): void {

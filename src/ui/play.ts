@@ -36,7 +36,7 @@ import { BELTS } from './belt.ts';
 import { Board } from './board.ts';
 import { CombosBar, dodgeSide, fillCandidates } from './combos.ts';
 import type { StripSide } from './combos.ts';
-import { clear, el, formatTime } from '../kit/dom.ts';
+import { clear, el, formatTime, many } from '../kit/dom.ts';
 import { clearerEnd, placeOverBoard, roomBeside } from './hint-place.ts';
 import type { Box } from '../kit/keep-clear.ts';
 import { digitOf } from './keys.ts';
@@ -765,6 +765,12 @@ export class PlayScreen {
     this.node.classList.toggle('paused', on);
     if (on) this.game.pause();
     else this.game.start();
+    /*
+     * Pause is for stepping away from the puzzle, so the screen need not be
+     * held awake over it. It used to be: a game paused and left on the table
+     * kept the phone lit until the battery was gone.
+     */
+    this.app.applyWakeLock();
     this.tick();
   }
 
@@ -1019,7 +1025,7 @@ export class PlayScreen {
     this.game.checks++;
     if (wrong.length === 0) {
       const left = this.game.emptyCells().length;
-      toast(left === 0 ? 'All correct.' : `Nothing wrong so far. ${left} cells to go.`);
+      toast(left === 0 ? 'All correct.' : `Nothing wrong so far. ${many(left, 'cell')} to go.`);
       this.board.paint();
       this.queueSave();
       return;
@@ -1564,6 +1570,11 @@ export class PlayScreen {
   /** A finished board being looked at again, not a puzzle being played. */
   get revisited(): boolean {
     return this.lookingBack;
+  }
+
+  /** The clock is stopped and the board is off the screen. */
+  get onHold(): boolean {
+    return this.paused;
   }
 
   flushSave(): void {

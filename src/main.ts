@@ -1,6 +1,6 @@
 import './kit/updates.css';
 import './style.css';
-import type { Level, PuzzleId, Size } from './core/types.ts';
+import type { Level, Puzzle, PuzzleId, Size } from './core/types.ts';
 import { displayPuzzleId, formatPuzzleId } from './core/types.ts';
 import { callOff, getPuzzle, prepare } from './game/generate.ts';
 import { registerServiceWorker } from './kit/updates.ts';
@@ -36,7 +36,7 @@ import {
   unfinishedSaves,
   unplayedNumbers,
 } from './game/storage.ts';
-import type { History, Settings, Theme } from './game/storage.ts';
+import type { History, SavedGame, Settings, Theme } from './game/storage.ts';
 import type { AppContext, FinishedBoard } from './ui/app-context.ts';
 import { clear, el, many } from './kit/dom.ts';
 import { openHelp } from './ui/help.ts';
@@ -48,6 +48,14 @@ import { openSettings } from './ui/settings.ts';
 import { buildStats } from './ui/stats.ts';
 import { paintThemeToggles } from './ui/theme-toggle.ts';
 import { applyBackground } from './ui/backgrounds.ts';
+
+/** `how many` of them, picked at random, without repeats. */
+const pickSome = (from: number[], how: number): number[] => {
+  const left = [...from];
+  const out: number[] = [];
+  while (out.length < how && left.length > 0) out.push(...left.splice(Math.floor(Math.random() * left.length), 1));
+  return out;
+};
 
 /** The browser chrome colour that matches each board, for the PWA title bar. */
 const THEME_COLOUR: Record<Theme, string> = {
@@ -362,55 +370,34 @@ class App implements AppContext {
    */
   private ticket = 0;
 
-  playPuzzle(id: PuzzleId): void {
+  /**
+   * `instead` are numbers to fall back on if the grid turns out to be of
+   * another belt: see `choosableNumbers` and `playRandom`. A puzzle named
+   * outright, by a link or by its row in Stats, has none and opens whatever it
+   * is.
+   */
+  playPuzzle(id: PuzzleId, instead: number[] = []): void {
     const mine = ++this.ticket;
     closeAllOverlays();
     this.onMenu = false;
     this.statsReturn = null;
+
     clear(this.root);
     const cancel = el('button', { class: 'loading-cancel', type: 'button', text: 'Cancel' });
     cancel.addEventListener('click', () => this.goMenu());
+    const line = el('p', { text: `Building ${displayPuzzleId(id)}…` });
     this.root.append(
-      el(
-        'div',
-        { class: 'loading' },
-        el('div', { class: 'spinner', 'aria-hidden': 'true' }),
-        el('p', { text: `Building ${displayPuzzleId(id)}…` }),
-        cancel,
-      ),
+      el('div', { class: 'loading' }, el('div', { class: 'spinner', 'aria-hidden': 'true' }), line, cancel),
     );
     this.syncGuard();
     // The waiting page has a Cancel of its own where the finger just was.
     expectSecondTap();
 
-    void getPuzzle(id)
-      .then((puzzle) => {
+    void this.ofThisBelt(id, instead, mine, line)
+      .then((found) => {
         // Called off: the player left the waiting page, and the worker with it.
-        if (puzzle === null || mine !== this.ticket) return;
-        this.play?.destroy();
-        const save = loadSaveFor(id);
-        if (save && !saveFitsPuzzle(save, puzzle)) {
-          toast('That save was for a different grid, so this one starts empty.');
-        }
-        /*
-         * The next puzzle is on the screen, so the board kept from the last
-         * one goes. Here rather than where the puzzle was asked for: a grid at
-         * the top belts takes a while to build, and a wait called off with
-         * Cancel must not cost the board.
-         */
-        this.finishedBoard = null;
-        const screen = new PlayScreen(this, id, puzzle, save);
-        this.play = screen;
-        clear(this.root);
-        this.root.append(screen.node);
-        screen.attached();
-        this.syncGuard();
-        this.applyWakeLock();
-        expectSecondTap();
-
-        // Whichever one this level will hand out next, started now so the
-        // worker has it ready rather than the player waiting for it.
-        this.queueNext(id.size, id.level, id.number);
+        if (found === null || mine !== this.ticket) return;
+        this.openPuzzle(mine, found.id, found.puzzle, loadSaveFor(found.id));
       })
       .catch((error: unknown) => {
         // Nobody is waiting for this one any more, so nothing to say about it.
@@ -418,6 +405,67 @@ class App implements AppContext {
         toast(error instanceof Error ? error.message : 'That puzzle could not be opened');
         this.goMenu();
       });
+  }
+
+  /**
+   * A grid of the belt that was asked for, from behind the waiting page.
+   *
+   * Every grid knows the belt it really came out at, and a few come out at
+   * another one: the maker tries sixteen times to land in the band and takes
+   * what it has if it cannot. Measured over the pool, 6 of 64 on Medium, 2 of
+   * 40 on Large and 4 of 28 on Huge. The bar shows the grid's own stars and
+   * the Solved box names what it really asked for, so nothing lied, but the
+   * belt row counted it as one of its own.
+   *
+   * So another number is tried instead, up to what the player can be left
+   * waiting for. The grid itself is untouched: the same number is the same
+   * grid it has always been, and a link still opens what it names.
+   */
+  private async ofThisBelt(
+    id: PuzzleId,
+    instead: number[],
+    mine: number,
+    line: HTMLElement,
+  ): Promise<{ id: PuzzleId; puzzle: Puzzle } | null> {
+    const rest = [...instead];
+    for (let asked = id; ; ) {
+      const puzzle = await getPuzzle(asked);
+      if (puzzle === null || mine !== this.ticket) return null;
+      if (puzzle.difficulty === asked.level || rest.length === 0) return { id: asked, puzzle };
+      asked = { ...asked, number: rest.shift()! };
+      line.textContent = `Building ${displayPuzzleId(asked)}…`;
+    }
+  }
+
+  /** The puzzle on the screen, however it was found. */
+  private openPuzzle(mine: number, id: PuzzleId, puzzle: Puzzle, save: SavedGame | null): void {
+    if (mine !== this.ticket) return;
+    this.play?.destroy();
+    // Handed over whole even when it does not fit: Game leaves what does not
+    // fit out of the board, and the screen still needs the stamp on it to tell
+    // its own writing from another copy's.
+    if (save && !saveFitsPuzzle(save, puzzle)) {
+      toast('That save was for a different grid, so this one starts empty.');
+    }
+    /*
+     * The next puzzle is on the screen, so the board kept from the last one
+     * goes. Here rather than where the puzzle was asked for: a grid at the top
+     * belts takes a while to build, and a wait called off with Cancel must not
+     * cost the board.
+     */
+    this.finishedBoard = null;
+    const screen = new PlayScreen(this, id, puzzle, save);
+    this.play = screen;
+    clear(this.root);
+    this.root.append(screen.node);
+    screen.attached();
+    this.syncGuard();
+    this.applyWakeLock();
+    expectSecondTap();
+
+    // Whichever one this level will hand out next, started now so the worker
+    // has it ready rather than the player waiting for it.
+    void this.queueNext(id.size, id.level, id.number);
   }
 
   /** The board the menu is set to. */
@@ -468,12 +516,20 @@ class App implements AppContext {
     const from = this.choosableNumbers(size, level);
     const waiting = this.onDeck.get(key);
     // Only if it is still a legitimate choice — the history may have moved.
-    const number =
-      waiting !== undefined && from.includes(waiting)
-        ? waiting
-        : from[Math.floor(Math.random() * from.length)];
+    const ready = waiting !== undefined && from.includes(waiting);
+    const number = ready ? waiting : from[Math.floor(Math.random() * from.length)];
     this.onDeck.delete(key);
-    this.playPuzzle({ size, level, number });
+    /*
+     * One that was prepared is of this belt already: queueNext saw to that.
+     * One picked here has not been looked at, so a few others stand behind it
+     * in case it comes out at another belt. Each costs a whole search behind
+     * the waiting page, and a Huge grid takes about a second on this PC and
+     * several on a phone, so the big boards get one spare and the small ones
+     * two. If none of them fits, the last is dealt: a belt always deals.
+     */
+    const spares = ready ? 0 : size >= 16 ? 1 : 2;
+    const others = from.filter((other) => other !== number);
+    this.playPuzzle({ size, level, number }, pickSome(others, spares));
   }
 
   /**
@@ -494,13 +550,29 @@ class App implements AppContext {
     return unplayed.length > 0 ? unplayed : Array.from({ length: this.poolSize }, (_, i) => i + 1);
   }
 
-  /** Pick the one after this, and set the worker on it. */
-  private queueNext(size: Size, level: Level, just: number): void {
-    const rest = this.choosableNumbers(size, level).filter((number) => number !== just);
-    if (rest.length === 0) return;
-    const next = rest[Math.floor(Math.random() * rest.length)];
-    this.onDeck.set(`${size}-${level}`, next);
-    void prepare({ size, level, number: next });
+  /**
+   * Pick the one after this, and set the worker on it.
+   *
+   * Nothing is waiting for it, so a grid that comes out at another belt is
+   * simply passed over and another number tried. Only one of this belt goes on
+   * deck, and four tries is where it stops: the worst belt on any board misses
+   * about one time in ten, so four is already a one in ten thousand run of bad
+   * luck, and a fifth search is a minute of a phone's battery for nothing.
+   */
+  private async queueNext(size: Size, level: Level, just: number): Promise<void> {
+    const tried = new Set<number>([just]);
+    for (let tries = 0; tries < 4; tries++) {
+      const rest = this.choosableNumbers(size, level).filter((number) => !tried.has(number));
+      if (rest.length === 0) return;
+      const next = rest[Math.floor(Math.random() * rest.length)];
+      tried.add(next);
+      const puzzle = await prepare({ size, level, number: next });
+      // Dropped, because somebody is waiting for one of their own.
+      if (puzzle === null) return;
+      if (puzzle.difficulty !== level) continue;
+      this.onDeck.set(`${size}-${level}`, next);
+      return;
+    }
   }
 
   // ----------------------------------------------------------------- settings

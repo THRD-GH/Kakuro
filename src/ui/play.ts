@@ -43,6 +43,7 @@ import { digitOf } from './keys.ts';
 import { DOUBLE_MS, bindPan, bindTap } from './pointer.ts';
 import { closeTopOverlay, confirmPanel, openOverlay, TAP_GUARD_MS, toast } from './overlay.ts';
 import { themeToggle } from './theme-toggle.ts';
+import { opensZoomed } from './zoom-fit.ts';
 
 /**
  * How long after the finishing press the Solved panel arrives. Longer than
@@ -50,19 +51,6 @@ import { themeToggle } from './theme-toggle.ts';
  * finished the puzzle by the time there is a button under it to land on.
  */
 const WIN_PANEL_DELAY_MS = 480;
-
-/**
- * The smallest a cell may be before a board opens zoomed.
- *
- * It used to be a question about the window: boards of 16 and up started
- * zoomed below 520px and never above it. But what makes a board unreadable is
- * the size of its cells, and the window is only half of that sum — a 20x20 in
- * a 1366x650 laptop window fits at 27px a cell, which puts its two-figure
- * clues at 8px, smaller than anything else on the screen and well under what
- * a thumb can hit. Measuring the cell catches that and leaves the boards that
- * are already comfortable alone.
- */
-const ZOOM_UNDER_PX = 32;
 
 /**
  * Which boards the player has zoomed in or out of by hand, for as long as the
@@ -523,16 +511,17 @@ export class PlayScreen {
   }
 
   /**
-   * Zoom the board if its cells have come out too small to read, unless the
+   * Zoom a big board whose cells have come out too small to read, unless the
    * player has already said what they want for this board. Here rather than
    * in the constructor because it takes a measurement, and nothing can be
    * measured until the screen is on the page. It runs before the first paint,
-   * so there is nothing to see of the change.
+   * so there is nothing to see of the change. The rule itself is in
+   * `zoom-fit.ts`, where it can be read and tested on its own.
    */
   private fitZoom(): void {
     if (this.zoomed || zoomChoice.has(this.game.puzzle.size)) return;
     const cell = this.board.rectFor(this.game.puzzle.size + 1);
-    if (!cell || cell.width === 0 || cell.width >= ZOOM_UNDER_PX) return;
+    if (!cell || !opensZoomed(this.game.puzzle.size, cell.width)) return;
     this.setZoom(true, false);
   }
 

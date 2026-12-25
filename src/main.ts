@@ -16,6 +16,7 @@ import {
   unpackGames,
   wasSentOn,
 } from './game/transfer.ts';
+import { showTheme, start } from './kit/page.ts';
 import { keepScreenAwake } from './kit/wakelock.ts';
 import {
   clearPuzzleLink,
@@ -35,7 +36,7 @@ import {
 } from './game/storage.ts';
 import type { History, Settings, Theme } from './game/storage.ts';
 import type { AppContext, FinishedBoard } from './ui/app-context.ts';
-import { clear, el, many, setThemeColour } from './kit/dom.ts';
+import { clear, el, many } from './kit/dom.ts';
 import { openHelp } from './ui/help.ts';
 import { buildMenu } from './ui/menu.ts';
 import { closeAllOverlays, closeTopOverlay, confirmPanel, onOverlayClose, onOverlayOpen, overlaysOpen, toast } from './ui/overlay.ts';
@@ -483,8 +484,13 @@ class App implements AppContext {
   }
 
   applyTheme(): void {
-    document.documentElement.dataset.theme = this.settings.theme;
-    setThemeColour(THEME_COLOUR[this.settings.theme]);
+    /*
+     * Through the kit's page, which also writes the pair down: the next time
+     * this device opens the game, the head of the page wears them before
+     * anything is drawn. It used to open in the day colours whatever the
+     * player had chosen, for as long as the module took to arrive.
+     */
+    showTheme(this.settings.theme, THEME_COLOUR[this.settings.theme]);
   }
 
   applyBackground(): void {
@@ -756,8 +762,11 @@ async function acceptGames(app: App, heldOnArrival?: boolean): Promise<void> {
  * Everything the app knows comes off this device, and a store it cannot make
  * sense of used to take the whole screen with it: `#app` stayed empty, which
  * is a white page with nothing on it to tap, every launch, until the device's
- * storage was cleared from outside the app. The shell in index.html puts up a
- * plain page instead, with the error on it and a way out of it.
+ * storage was cleared from outside the app. `start` from the kit hands the
+ * breakdown to the head of the page, which puts up a plain page instead, with
+ * the error on it, a copy of the games to keep and a way out of it. That
+ * page is the same in all four games now, and it also answers a module that
+ * never arrives, which Kakuro's own could not.
  */
 /** What this device was holding before the app wrote anything of its own. */
 const heldOnArrival = holdsGames();
@@ -767,9 +776,8 @@ const arrivedAt = window.location.href;
 
 const root = document.querySelector<HTMLElement>('#app');
 if (root) {
-  try {
+  start(() => {
     const app = new App(root);
-    window.kakuroStarted = true;
     void acceptGames(app, heldOnArrival);
     /*
      * A link pasted into a tab already at that address changes the fragment
@@ -779,9 +787,7 @@ if (root) {
      */
     window.addEventListener('hashchange', () => void acceptGames(app));
     void leaveOldAddress(arrivedAt, app);
-  } catch (error) {
-    window.kakuroRescue?.(error instanceof Error ? `${error.name}: ${error.message}` : String(error));
-  }
+  });
 }
 
 /* Kakuro's buttons are plain, so only the one that stands out needs a class. */

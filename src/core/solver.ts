@@ -1081,3 +1081,51 @@ function search(solver: Solver, found: number[][], limit: number, depth: number)
     if (found.length >= limit) return;
   }
 }
+
+// ------------------------------------------------------------------- hinting
+
+/**
+ * One deduction, told apart from every other. The sentence alone is not
+ * enough: "Nothing but 5 is left for this cell" is the same sentence wherever
+ * the cell is.
+ */
+export const stepMark = (step: Step): string =>
+  `${step.technique}|${step.cell}:${step.digit}|${step.cells.join(',')}|` +
+  step.removals.map(([cell, mask]) => `${cell}:${mask}`).join(',');
+
+/**
+ * How far a hint walks past what has already been said before giving up.
+ * Reached only on a board with nothing left to say, since the ladder runs on
+ * to the end of the puzzle, and each stride costs a step of the solver.
+ */
+export const HINT_WALK = 400;
+
+/**
+ * The next deduction worth telling the player about: the cheapest one
+ * available that `known` does not already cover.
+ *
+ * Most deductions in kakuro rule digits out rather than write one in, and a
+ * player with no pencil marks has nothing to apply those to. So a hint walks
+ * forward to the digit that follows from them — and the walk used to start
+ * again from the top of the board for every digit, which meant the first
+ * thing said after writing one in was the thing said first last time. On the
+ * Huge board that cost 35 presses a digit, with 183 walks in 200 opening on
+ * the sentence the one before it opened on.
+ *
+ * Every step the solver finds is applied inside it on the way past, so
+ * skipping one costs nothing and does not break the chain: the deductions
+ * already given are how the board came to be worth another look.
+ */
+export function nextHint(
+  puzzle: Puzzle,
+  values: number[],
+  known: (mark: string) => boolean,
+): Step | null {
+  const solver = new Solver(puzzle, values);
+  for (let i = 0; i < HINT_WALK; i++) {
+    const step = solver.step();
+    if (!step) return null;
+    if (!known(stepMark(step))) return step;
+  }
+  return null;
+}

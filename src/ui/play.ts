@@ -1,4 +1,4 @@
-import { Solver, TECHNIQUE_NAMES } from '../core/solver.ts';
+import { Solver, TECHNIQUE_NAMES, nextHint, stepMark } from '../core/solver.ts';
 import type { Step } from '../core/solver.ts';
 import { displayPuzzleId } from '../core/types.ts';
 import type { Puzzle, PuzzleId } from '../core/types.ts';
@@ -143,8 +143,26 @@ export class PlayScreen {
   private pauseButton!: HTMLButtonElement;
   private tableButton!: HTMLButtonElement;
   private paused = false;
-  /** How far down the current line of reasoning Hint has walked. */
-  private hintDepth = 0;
+  /**
+   * Deductions Hint has already made, so that it never makes the same one
+   * twice on one puzzle.
+   *
+   * Most kakuro deductions rule digits out rather than write one in, and a
+   * player with no pencil marks has nothing to apply them to. Hint used to
+   * walk forward through them to reach the digit that follows, and then start
+   * the same walk again for the next digit: on the Huge board a digit cost 35
+   * presses, and 183 of 200 of those walks opened with the sentence the one
+   * before it had opened with. Remembering what has been said leaves each
+   * press with something new on it.
+   *
+   * `offered` is the same for the digits themselves, and only until the board
+   * moves: a digit named and not written in is still the easiest thing to do,
+   * so it is said again the next time the position has changed.
+   */
+  private said = new Set<string>();
+  private offered = new Set<string>();
+  /** Whether a line of reasoning is open, which is what one hint counts as. */
+  private hintOpen = false;
   /**
    * The cells the open note is about: the ones it tints, and the one whose
    * digit it offers to write. These are what it has to keep clear of, and an
@@ -798,7 +816,8 @@ export class PlayScreen {
   }
 
   private afterEdit(): void {
-    this.hintDepth = 0;
+    this.hintOpen = false;
+    this.offered.clear();
     /*
      * A hint describes the board it was asked about. Writing a digit used to
      * clear it, but rubbing one out, undo and redo did not, so the note and
@@ -1007,32 +1026,50 @@ export class PlayScreen {
     }
 
     /*
-     * Pressing Hint again walks another step down the same line of reasoning,
-     * rather than repeating itself. Most deductions in kakuro rule digits out
-     * rather than write one in, and a hint that says "the 6 cannot go there"
-     * to a player with no pencil marks on the board has nothing to apply and
-     * nothing new to say the next time it is asked. Walking forward, it
-     * reaches the digit that follows from it instead. The chain is thrown away
-     * the moment the board changes.
+     * The next deduction this puzzle has not been given already.
+     *
+     * Most deductions in kakuro rule digits out rather than write one in, and
+     * a hint that says "the 6 cannot go there" to a player with no pencil
+     * marks on the board has nothing to apply. Walking forward reaches the
+     * digit that follows from it, and that is still what this does — but the
+     * walk used to start again from the top of the board for every digit, so
+     * the first thing said after writing one in was the thing said first last
+     * time. On the Huge board that cost 35 presses a digit, 183 walks in 200
+     * of them opening with the sentence the one before it opened with.
+     *
+     * The solver is walked from the cheapest rule as always, and every step it
+     * finds is applied inside it on the way past. So a step already said is
+     * skipped rather than shown, at no cost and without breaking the chain:
+     * the ones already said are how the board came to be worth another look.
      */
-    const solver = new Solver(this.game.puzzle, this.game.values);
-    let step: Step | null = null;
-    for (let i = 0; i <= this.hintDepth; i++) {
-      const next = solver.step();
-      if (!next) break;
-      step = next;
-    }
+    const step = nextHint(
+      this.game.puzzle,
+      this.game.values,
+      (mark) => this.said.has(mark) || this.offered.has(mark),
+    );
 
     if (!step) {
-      this.hintDepth = 0;
-      this.showHintNote('Nothing to add', 'Every technique this game knows is out of ideas here.');
+      this.showHintNote(
+        'Nothing to add',
+        'Everything this board gives up has already been said. Write one of them in, and there will be more.',
+      );
       return;
     }
 
-    // One press or ten down the same chain is one hint: the count is there to
-    // say how much help a puzzle took, not to charge by the tap.
-    if (this.hintDepth === 0) this.game.hints++;
-    this.hintDepth++;
+    // One line of reasoning is one hint, however many presses it took: the
+    // count is there to say how much help a puzzle took, not to charge by the
+    // tap.
+    if (!this.hintOpen) {
+      this.game.hints++;
+      this.hintOpen = true;
+    }
+    /*
+     * A digit named is remembered only until the board moves, since a digit
+     * named and not written in is still the easiest thing to do and is worth
+     * naming again once the position has changed. The reasoning that led to
+     * it is remembered for as long as the puzzle is open.
+     */
+    (step.cell >= 0 ? this.offered : this.said).add(stepMark(step));
 
     const lit = step.cells.length > 0 ? step.cells : [step.cell];
     this.board.spotlight(lit);
@@ -1369,6 +1406,8 @@ export class PlayScreen {
   private restartPuzzle(): void {
     const solved = this.finished;
     this.game.restart();
+    // An empty grid again, so every deduction is worth making again.
+    this.said.clear();
     if (solved) {
       this.finished = false;
       // Played again from the start, so it is a game rather than a board being

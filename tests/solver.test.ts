@@ -11,7 +11,7 @@ import test from 'node:test';
 import { bit, digitsOf, popcount } from '../src/core/bits.ts';
 import { combosFor } from '../src/core/combos.ts';
 import { generatePuzzle } from '../src/core/generator.ts';
-import { Solver, countSolutions } from '../src/core/solver.ts';
+import { Solver, countSolutions, nextHint, stepMark } from '../src/core/solver.ts';
 import { LEVELS } from '../src/core/types.ts';
 import { mulberry32 } from '../src/core/rng.ts';
 import type { Size } from '../src/core/types.ts';
@@ -191,4 +191,81 @@ test('the combination table is the real one', () => {
     [2, 5],
     [3, 4],
   ]);
+});
+
+/**
+ * Playing a puzzle on hints alone, the way a player with no pencil marks has
+ * to: press Hint until it names a digit, write that digit in, press again.
+ *
+ * What is checked is that it ends, that it never gives the same deduction
+ * twice, and that it does not spend the player's patience getting there. The
+ * walk used to start again from the top of the board after every digit: the
+ * same Huge board took 6,636 presses, with a digit costing 35 of them.
+ */
+function playOnHints(puzzle: ReturnType<typeof generatePuzzle>) {
+  const values = new Array<number>(puzzle.solution.length).fill(0);
+  const said = new Set<string>();
+  let offered = new Set<string>();
+  let presses = 0;
+  let worstChain = 0;
+  let chain = 0;
+  let twice = 0;
+
+  while (presses < 20000) {
+    const step = nextHint(puzzle, values, (mark) => said.has(mark) || offered.has(mark));
+    presses++;
+    chain++;
+    if (!step) break;
+    const mark = stepMark(step);
+    if (said.has(mark)) twice++;
+    if (step.cell >= 0) {
+      assert.equal(step.digit, puzzle.solution[step.cell], 'a hint offered the wrong digit');
+      offered.add(mark);
+      values[step.cell] = step.digit;
+      // What the board losing a cell does to a hint: the digits named and not
+      // written in are worth naming again, the reasoning is not.
+      offered = new Set<string>();
+      worstChain = Math.max(worstChain, chain);
+      chain = 0;
+    } else {
+      said.add(mark);
+    }
+  }
+
+  const left = puzzle.solution.filter((digit, cell) => digit > 0 && values[cell] === 0).length;
+  return { presses, worstChain, twice, left };
+}
+
+test('a puzzle can be played to the end on hints alone, without being told anything twice', () => {
+  for (const puzzle of [puzzles[0], puzzles[7], generatePuzzle({ size: 16, level: 1, number: 1 })]) {
+    const went = playOnHints(puzzle);
+    assert.equal(went.left, 0, 'the hints ran out before the puzzle did');
+    assert.equal(went.twice, 0, 'a deduction was given twice');
+    // Comfortably inside what the walk did before, which was ten to thirty-five
+    // presses a digit and about sixteen a cell over the whole board.
+    const cells = puzzle.solution.filter((digit) => digit > 0).length;
+    assert.ok(went.presses < cells * 6, `${went.presses} presses for ${cells} cells`);
+  }
+});
+
+test('a digit named and not written in is named again once the board has moved', () => {
+  const puzzle = puzzles[0];
+  const values = new Array<number>(puzzle.solution.length).fill(0);
+  const said = new Set<string>();
+
+  // Walk to the first digit it offers, remembering only the reasoning.
+  let first = null;
+  for (let i = 0; i < 400 && first === null; i++) {
+    const step = nextHint(puzzle, values, (mark) => said.has(mark));
+    assert.ok(step, 'the walk gave up before naming a digit');
+    if (step.cell >= 0) first = step;
+    else said.add(stepMark(step));
+  }
+  assert.ok(first);
+
+  // Asked again with nothing written in, the same digit is still the easiest
+  // thing to do and is named again.
+  const again = nextHint(puzzle, values, (mark) => said.has(mark));
+  assert.equal(again?.cell, first.cell);
+  assert.equal(again?.digit, first.digit);
 });

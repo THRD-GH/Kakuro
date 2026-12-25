@@ -47,7 +47,16 @@ export class CombosBar {
   constructor(game: Game, onPencil: (run: Run, mask: number) => void) {
     this.game = game;
     this.onPencil = onPencil;
-    this.node = el('div', { class: 'combos', 'aria-live': 'polite', 'aria-label': 'Combinations' });
+    /*
+     * A labelled group rather than a live region. It was announced as it
+     * changed, and it changes on every move of the cursor and every digit
+     * written: a reader moving along a row was read the whole strip again at
+     * every cell, up to twenty-two combinations of five digits each. It is a
+     * table to consult, like the clues themselves, so it waits to be read
+     * rather than reading itself out. The cell's own label says what is in
+     * the cell, and a hint has its own live region to speak through.
+     */
+    this.node = el('div', { class: 'combos', role: 'group', 'aria-label': 'Combinations' });
   }
 
   show(cell: number): void {

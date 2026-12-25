@@ -437,16 +437,28 @@ them defines, and the panel to stand on passed in. It is changed in
 The chart on the menu bar, or Stats in a puzzle's own menu, opens a screen laid
 out as killer-sudoku's is. First the totals across everything played: puzzles
 solved of those opened, the average and best times, the run of days with a
-puzzle solved, the hints and checks spent, and how many were solved on each
-belt. Then the unfinished games — the same saved games the menu's picker lists,
+puzzle solved, the hints and checks spent over every round played, and how many
+were solved on each belt. Then the unfinished games — the same saved games the menu's picker lists,
 drawn by the same row, with the same tap to pick one up and bin to throw it
 away. Last, the puzzles of one board and belt: a row of belts and a row of
 boards where killer has levels and sources, a line of what has been played,
 solved and is left, and a row for each puzzle with its date and best time.
 
+The run of days is kept day by day, under `kk:v1:days`, rather than read off
+the history: the history holds one date for each puzzle, that of its best time,
+so counting from there made beating Tuesday's time on Thursday move Tuesday to
+Thursday and take Tuesday out of the run, and made a Wednesday spent failing to
+beat it no day at all. The hints and checks on a puzzle's row are the round that
+set the time, which is a fact about that round; the totals above add up every
+solved round, which is a fact about the player.
+
 A solved puzzle is out of the pool, so the menu does not deal it again. Holding
 its row in Stats puts it back, counted as left and dealt again, without losing
-its best time; solving it again takes it back out. Reset clears a board and belt
+its best time; solving it again takes it back out. A number with an unfinished
+game parked on it is not dealt as a new puzzle either: it is offered by name
+under the belts and in Stats, and dealing it as new handed the player their own
+half-played board without a word. The bin on an unfinished game throws away
+what is written into it; a puzzle solved before stays solved, with its time. Reset clears a board and belt
 outright, unfinished games with it, after asking. Opened from a puzzle, Stats
 saves the game first and its way out leads back to that puzzle, board and clock
 as they were, and the phone's back gesture goes the same way.
@@ -466,15 +478,21 @@ store was handed over as it stood. Both go through the same check now, and a
 save that cannot be played is dropped where one save is lost rather than
 thrown at the app.
 
-Behind that, `index.html` carries a safety net of its own, built by nothing
-and bundled with nothing, so it still stands when the stylesheet and the
-module are both gone: a script that fails to load, or ten seconds with the
-page still empty, puts up a plain page with the error on it, a button to keep
-a copy of the device's games in the app's own backup format, and a button to
-throw the saved games and the generated grids away — times, streaks and
-settings are left alone, being the part that cannot be made again. The app
-clears whatever is on the page on its way up, so a slow start that arrives
-late simply draws over it.
+Behind that, the head of the page carries a safety net, built by nothing and
+bundled with nothing, so it still stands when the stylesheet and the module are
+both gone: a script that fails to load, a program that breaks down on its way
+up, or ten seconds with the page still empty, puts up a plain page with the
+error on it, a button to keep a copy of the device's games in the app's own
+backup format, and a button to throw the saved games and the generated grids
+away — times, streaks and settings are left alone, being the part that cannot be
+made again. The app says when it has started, so a slow start that arrives late
+takes the page away rather than being drawn over.
+
+That page is the kit's (`tools/kit/page.ts`), shared by the four games, and
+Kakuro's own went with v4. The same script wears the colours the player last
+chose before anything is drawn, where the page used to open in the day colours
+for as long as the module took to arrive, and the rest of the head carries the
+title, the line and the picture a link to the game shows in a chat.
 
 The worker takes the same view of the network. A launch asks it first, so a
 new version lands on the next launch rather than the one after, but it waits
@@ -488,9 +506,13 @@ either, where it used to be passed straight through.
 The Game tab of Settings ends with **Your data**, as in the other DanDoku games,
 though it is left off Display: Export data downloads `kakuro-backup.json` with
 your history, settings and unfinished games,
-and Import data replaces them from one, after asking. The file is checked in
-full before anything is written, so a wrong or damaged one leaves everything as
-it was. It records the generator its puzzles came from; a backup from an older
+and Import data replaces them from one, after asking. A file that is not a
+Kakuro backup is refused outright, in a sentence rather than in the browser's
+own words, and nothing is written. One damaged game inside a real backup is left
+out and the rest comes in, with the message saying how many stayed behind: the
+copy a player saves from a game that will not start is saved because a game on
+that device is damaged, so refusing the file for it refused it exactly when it
+was needed. It records the generator its puzzles came from; a backup from an older
 generator brings back its settings only, because its history and games name
 grids that no longer exist. The background photo stays on the device it was
 chosen on.
@@ -911,8 +933,28 @@ while you play. There was already a prefetch, warming `number + 1` — which
 `playRandom` had about a one in five hundred chance of asking for, since it
 picks at random from every number still unplayed. Warming a puzzle nobody opens
 is worse than warming none: the same wait, with the worker busy. Now the choice
-is made first and prefetched, so the second Huge puzzle of a sitting opens at
-once and the third is already building.
+is made first and prepared, so the second Huge puzzle of a sitting opens at once
+and the third is already building. A puzzle nobody waits for any more stops
+being made: pressing Cancel on a Huge grid used to leave the worker to finish it
+in full, with the next one queued behind it.
+
+A few grids come out at another belt than the one asked for: the search tries
+sixteen times to land in the band and takes what it has if it cannot. The grid
+is never changed for it — the same number is the same grid, so every save, time
+and link stands — but the deal passes one over and tries another number. The
+one prepared in advance is checked before it goes on deck, where a retry costs
+nothing, up to four tries. Behind the waiting page each try is a whole search,
+so the small boards get two spares and the big ones one, and if none of them
+fits the last is dealt. Over 30 grids on Medium, 12 on Large and 10 on Huge,
+dealing 20,000 times from each: 23.3% off-belt to 0.9% on Medium Blue, 8.3% to
+0.0% on Large Brown, 20.0% to 2.2% on Huge Green, for 1.1 to 1.3 searches a
+deal. A puzzle named outright, by a link or by its number, always opens what it
+names.
+
+Resume makes nothing: the saved game carries its own grid, and it is played
+from there. Searching it out again took 1.7 and 3.0 seconds here on the largest
+board, and several times that on a phone, every time the puzzle was not among
+the last 24 kept — which after a restored backup was every game in it.
 
 Levels come out in tens to hundreds of milliseconds. `node tools/matrix.ts`
 prints which size-and-level pairs are reachable, `node tools/density.ts` the
@@ -931,6 +973,12 @@ profiles a single grid.
 - `npm run verify` — generate across the board-and-level matrix and report what is reachable
 - `npm test` — fast checks of the ladder, pack encoding, and shared links
 - `npm run icons` — redraw `public/icons/`
+- `node ../dandoku-kit/tests/play.ts dist` — after a build, what all four games
+  promise about a puzzle left, solved or opened twice, in a real browser
+
+On GitHub, `.github/workflows/test.yml` calls the kit's own workflow, which
+builds the game as dandoku.com does, runs `npm test` and then plays it at
+390x844, 320x568 and 1366x650.
 
 ## Layout
 
@@ -941,10 +989,13 @@ profiles a single grid.
   measurement scripts the level bands were set from
 - `src/kit/` and `tools/kit/` — what the DanDoku games share, taken from
   [dandoku-kit](https://github.com/THRD-GH/dandoku-kit) at the version in
-  `kit.lock.json`: the page helpers, the new-version notice, the screen lock,
-  the backgrounds and the fireworks for the browser, the service worker and the
-  build stamp for the build. Changed there and taken again, never edited here;
-  every build checks these files against the lock and stops if one has moved
+  `kit.lock.json`: the page and its safety net, making puzzles in a worker, what
+  is stored and its backups, the days behind the streak, keeping a panel clear
+  of the cells it speaks of, the page helpers, the new-version notice, the
+  screen lock, the backgrounds and the fireworks for the browser, the service
+  worker, the page's head and the build stamp for the build. Changed there and
+  taken again, never edited here; every build checks these files against the
+  lock and stops if one has moved
 
 A save is filed under its printed id, and that id has been through three
 formats: `level-Nnumber`, then with the board size in front of it, then with

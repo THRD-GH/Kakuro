@@ -35,7 +35,14 @@ const TOGGLES: Toggle[] = [
   { key: 'keepAwake', title: 'Keep the screen awake', detail: 'While a puzzle is open.' },
 ];
 
-/** The guarded tools, in the order they sit on the bar. */
+/**
+ * The guarded tools: the five keys that answer a hold rather than a tap.
+ *
+ * Clear leads because it is the one that takes work away, and the rest follow
+ * in the order they were added. They were once in the order they sit on the
+ * bar, and the comment went on saying so after the bar was rearranged for the
+ * laptop, where they now run Marks, Check, Hint, Undo, Clear.
+ */
 const HOLDS: { key: BooleanSetting; label: string }[] = [
   { key: 'clearNeedsHold', label: 'Clear' },
   { key: 'checkNeedsHold', label: 'Check' },

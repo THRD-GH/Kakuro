@@ -836,7 +836,7 @@ boards. Normalising against each board's own median is what stops the ladder
 meaning different things at different sizes.
 
 Solving a puzzle names the hardest technique it actually needed, on the win
-panel and in the header (`Unique combination · 8×8`), so the level number can
+panel and in the header (`Unique combination · 9×9`), so the level number can
 be checked against what the grid really asked of you.
 
 **Every puzzle has exactly one answer and can be finished without guessing.**

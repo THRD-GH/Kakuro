@@ -28,21 +28,27 @@ export interface BeltInfo {
 /**
  * The belts, as dandoku.com wears them: the same six names and the same six
  * descriptors across the collection, so a brown belt at killer means
- * something at kakuro too. What each one *asks* is Kakuro's own, off its
- * technique ladder — short phrases in killer's manner rather than sentences,
- * because they sit on the third line of a row in small type.
+ * something at kakuro too. What each one *asks* is Kakuro's own — short
+ * phrases in killer's manner rather than sentences, because they sit on the
+ * third line of a row in small type.
  *
- * The first two come down to the same technique, and so do the last two:
- * what separates them is how much of the grid holds out, which is what their
- * phrases say, rather than promising a technique that never arrives.
+ * They say how much of the grid holds out rather than naming a technique,
+ * and that is deliberate. A belt here is where a grid ranks against the other
+ * grids on its own board, so which technique it forces depends on the board:
+ * measured over the shipped grids, five Green belts in five on the Small
+ * board needed nothing beyond the White belt's three, while on the Medium
+ * board every one of them wanted a digit with one home left. A phrase that
+ * named the technique was telling four players in five something untrue about
+ * the puzzle they were about to open. The ? beside each belt has room to say
+ * which techniques it can call for, and says so as a can rather than a will.
  */
 export const BELTS: Record<Level, BeltInfo> = {
   1: { name: 'White belt', rank: '5th Kyū', descriptor: 'Foundations', asks: 'clues written only one way' },
   2: { name: 'Yellow belt', rank: '4th Kyū', descriptor: 'Developing', asks: 'the same, over more of the grid' },
-  3: { name: 'Green belt', rank: '3rd Kyū', descriptor: 'Confident', asks: 'a digit with one home left' },
-  4: { name: 'Blue belt', rank: '2nd Kyū', descriptor: 'Advanced', asks: 'sums that will not write in' },
-  5: { name: 'Brown belt', rank: '1st Kyū', descriptor: 'Expert', asks: 'combinations dealt cell by cell' },
-  6: { name: 'Black belt', rank: '1st Dan', descriptor: 'Dan challenge', asks: 'dealing, sustained' },
+  3: { name: 'Green belt', rank: '3rd Kyū', descriptor: 'Confident', asks: 'more of it holding out' },
+  4: { name: 'Blue belt', rank: '2nd Kyū', descriptor: 'Advanced', asks: 'the easy readings run out' },
+  5: { name: 'Brown belt', rank: '1st Kyū', descriptor: 'Expert', asks: 'little falls out by itself' },
+  6: { name: 'Black belt', rank: '1st Dan', descriptor: 'Dan challenge', asks: 'the hardest its board has' },
 };
 
 /**

@@ -67,7 +67,7 @@ export function openHelp(): void {
       el('p', {
         class: 'help-lede',
         text:
-          'Levels are named by what the puzzle forces you to reach for. Every hint the game gives is one of these, and finishing a puzzle tells you which of them it really asked for.',
+          'Every hint the game gives is one of these, and finishing a puzzle tells you which of them it really asked for. A belt is where a grid ranks against the other grids on its own board rather than a technique it promises, so a bigger board reaches further up this list to earn the same belt.',
       }),
       ladder,
     ),

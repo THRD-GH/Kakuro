@@ -140,8 +140,12 @@ export interface PuzzleRecord {
   startedAt?: number;
   bestMs?: number;
   bestAt?: number;
+  /** Hints taken in the round that set the best time, which is the row in Stats. */
   hints?: number;
   checks?: number;
+  /** Hints taken in every solved round of it, which is the total in Stats. */
+  allHints?: number;
+  allChecks?: number;
 }
 
 export type History = Record<string, PuzzleRecord>;
@@ -314,6 +318,14 @@ export function withFinish(
       bestAt: best ? now : entry.bestAt,
       hints: best ? hints : (entry.hints ?? hints),
       checks: best ? checks : (entry.checks ?? checks),
+      /*
+       * Every solved round, where the two above are the best one's. The totals
+       * in Stats used to be the sum of the best rounds, so a puzzle solved
+       * twice with four hints and then once with none counted none at all.
+       * A record written before this has only the best round to start from.
+       */
+      allHints: (entry.allHints ?? entry.hints ?? 0) + hints,
+      allChecks: (entry.allChecks ?? entry.checks ?? 0) + checks,
     },
   };
 }
@@ -366,6 +378,21 @@ export function unplayedNumbers(
   for (let number = 1; number <= pool; number++) {
     const record = history[historyKey({ ...id, number })];
     if (!record?.finished || record.released) out.push(number);
+  }
+  return out;
+}
+
+/**
+ * Puzzle numbers of this board and belt with an unfinished game parked on them.
+ *
+ * They are offered by name under the belts and in Stats, so dealing one as the
+ * next new puzzle hands the player their own half-played board and calls it
+ * new. Kakuro picks from every number that is not finished, so it could.
+ */
+export function savedNumbers(id: Omit<PuzzleId, 'number'>): Set<number> {
+  const out = new Set<number>();
+  for (const save of unfinishedSaves()) {
+    if (save.id.size === id.size && save.id.level === id.level) out.add(save.id.number);
   }
   return out;
 }
@@ -471,8 +498,8 @@ export function totalStats(history: History): TotalStats {
      */
     if (record.released) continue;
     out.played++;
-    out.hints += record.hints ?? 0;
-    out.checks += record.checks ?? 0;
+    out.hints += record.allHints ?? record.hints ?? 0;
+    out.checks += record.allChecks ?? record.checks ?? 0;
     if (!record.finished || record.bestMs === undefined) continue;
     out.finished++;
     total += record.bestMs;
@@ -863,6 +890,17 @@ function bestOf(mine: PuzzleRecord, theirs: PuzzleRecord): PuzzleRecord {
   const best = bestMs !== undefined && theirs.bestMs === bestMs ? theirs : mine;
   const opened = [mine.startedAt, theirs.startedAt].filter((at): at is number => typeof at === 'number');
 
+  /*
+   * The larger of the two totals, which is the best this can be told: a round
+   * played on one device and a round played on the other are different rounds,
+   * but the same round synced both ways is one round, and adding them would
+   * count it twice. Erring low is the kinder error here.
+   */
+  const most = (ours?: number, best?: number, theirsAll?: number, theirsBest?: number): number | undefined => {
+    const counts = [ours ?? best, theirsAll ?? theirsBest].filter((n): n is number => typeof n === 'number');
+    return counts.length > 0 ? Math.max(...counts) : undefined;
+  };
+
   return {
     ...mine,
     finished: mine.finished || theirs.finished,
@@ -871,6 +909,8 @@ function bestOf(mine: PuzzleRecord, theirs: PuzzleRecord): PuzzleRecord {
     bestAt: best.bestAt,
     hints: best.hints,
     checks: best.checks,
+    allHints: most(mine.allHints, mine.hints, theirs.allHints, theirs.hints),
+    allChecks: most(mine.allChecks, mine.checks, theirs.allChecks, theirs.checks),
   };
 }
 

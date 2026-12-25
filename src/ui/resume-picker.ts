@@ -1,4 +1,4 @@
-import { displayPuzzleId } from '../core/types.ts';
+import { displayPuzzleId, formatPuzzleId } from '../core/types.ts';
 import type { SavedGame } from '../game/storage.ts';
 import { amendHistory, dropSave, forgetPuzzle, unfinishedSaves } from '../game/storage.ts';
 import type { AppContext } from './app-context.ts';
@@ -124,13 +124,23 @@ export function unfinishedRow(
     binIcon(),
   );
   bin.addEventListener('click', () => {
+    /*
+     * A puzzle solved before and being played again keeps everything the first
+     * run earned. The bin used to forget the record outright, so throwing away
+     * a second go deleted the best time, took the puzzle off the solved ones
+     * and put it back in the pool to be dealt again: three things nobody asked
+     * for, from a question that promised one.
+     */
+    const solved = app.history[formatPuzzleId(id)]?.finished === true;
     confirmPanel(
       `Throw away ${displayPuzzleId(id)}?`,
-      'Everything written into it goes, and the puzzle returns to the unplayed pool.',
+      solved
+        ? 'Its progress goes. Your best time stays, and its row in Stats with it.'
+        : 'Everything written into it goes, and the puzzle returns to the unplayed pool.',
       'Throw away',
       () => {
         dropSave(id);
-        app.history = amendHistory((history) => forgetPuzzle(history, id));
+        if (!solved) app.history = amendHistory((history) => forgetPuzzle(history, id));
         events.thrownAway();
         toast(`${displayPuzzleId(id)} thrown away`);
       },

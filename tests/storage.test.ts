@@ -30,6 +30,7 @@ import {
   releasePuzzle,
   resetPool,
   saveHistory,
+  savedNumbers,
   saveSettings,
   streak,
   totalStats,
@@ -270,10 +271,19 @@ test('a better time arriving wins, and a worse one changes nothing', () => {
   assert.equal(entry.bestAt, 20);
 
   const slower = mergeBackup(backupOf({ '9-1-1': { finished: true, bestMs: 99_000, bestAt: 30, hints: 9, checks: 9 } }));
-  assert.equal(slower.history, 0, 'nothing worth counting arrived');
   entry = loadHistory()['9-1-1']!;
-  assert.equal(entry.bestMs, 61_000);
+  assert.equal(entry.bestMs, 61_000, 'the slower time did not take the row');
   assert.equal(entry.hints, 0);
+  /*
+   * The totals are the one thing it does move: the other device has solved it
+   * with nine hints, and the larger of the two counts is the best either side
+   * can tell. Taking the larger is also what lets two devices settle, since
+   * asking twice gives the same answer.
+   */
+  assert.equal(entry.allHints, 9);
+  assert.equal(slower.history, 1, 'which is a change, and said to be one');
+  assert.equal(mergeBackup(backupOf({ '9-1-1': { finished: true, bestMs: 99_000, bestAt: 30, hints: 9, checks: 9 } })).history, 0,
+    'and the same link again brings nothing');
 });
 
 test('finished on either side stays finished, and new puzzles are added', () => {
@@ -727,6 +737,47 @@ test('nobody’s keypad moves by itself: a store from before the setting plays o
   store.clear();
   localStorage.setItem('kk:v1:settings', JSON.stringify({ landscapeSide: 'left' }));
   assert.equal(loadSettings().landscapeSide, 'left');
+});
+
+test('the totals of hints and checks count every solved round, not only the best', () => {
+  /*
+   * The row in Stats shows the round that set the time, which is a fact about
+   * that round. The totals above it are about the player, so a puzzle solved
+   * three times has three rounds of hints in them. They used to be the sum of
+   * the best rounds, so solving something twice with four hints and once with
+   * none counted none at all.
+   */
+  store.clear();
+  const id = { size: 9 as const, level: 1 as const, number: 1 };
+  recordFinish(id, 200_000, 4, 1);
+  recordFinish(id, 100_000, 0, 0);
+
+  const record = loadHistory()['9-1-1']!;
+  assert.equal(record.hints, 0, 'the best round took none');
+  assert.equal(record.allHints, 4, 'and four were taken on the way to it');
+  assert.equal(record.allChecks, 1);
+
+  const totals = totalStats(loadHistory());
+  assert.equal(totals.hints, 4);
+  assert.equal(totals.checks, 1);
+});
+
+test('a record written before the totals existed counts its best round', () => {
+  store.clear();
+  saveHistory({ '9-1-1': { finished: true, bestMs: 60_000, bestAt: 1, hints: 3, checks: 2 } });
+  assert.equal(totalStats(loadHistory()).hints, 3);
+
+  // And the next solve adds to it rather than starting again from nothing.
+  recordFinish({ size: 9, level: 1, number: 1 }, 90_000, 1, 1);
+  assert.equal(loadHistory()['9-1-1']?.allHints, 4);
+});
+
+test('a number with a game parked on it is not dealt as a new one', () => {
+  store.clear();
+  const pool = { size: 9 as const, level: 1 as const };
+  putSave({ id: { ...pool, number: 2 }, ...saveBody({}) } as Parameters<typeof putSave>[0]);
+  assert.deepEqual([...savedNumbers(pool)], [2]);
+  assert.deepEqual([...savedNumbers({ size: 12, level: 1 })], [], 'another board has its own');
 });
 
 // ------------------------------------------------- the same game open twice

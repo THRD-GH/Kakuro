@@ -46,6 +46,10 @@ export function openHelp(): void {
       'Hint names the technique that cracks the position, says why it works and tints the cells it is talking about. It only writes the digit in if you ask it to. Hint is a tap by default; hold can be turned on in Settings.',
       'A clue goes quiet when its run is full and adds up, and turns red when it is full and does not. That is arithmetic you can do yourself, so it gives nothing away.',
     ]),
+    section('After a puzzle', [
+      'Solving a puzzle takes its saved game away, so the board is kept in the page instead. A click beside the box closes it and the grid stays there to be looked at, and the main page then carries a button called "Finished board" that goes back to it.',
+      'It is the last board solved, and it lasts as long as the page does: until another puzzle is opened, or until the game is closed. The clock on it has stopped and the digits do nothing, but Restart puts the same grid up empty with the clock from the beginning.',
+    ]),
   );
 
   const ladder = el('div', { class: 'help-ladder' });

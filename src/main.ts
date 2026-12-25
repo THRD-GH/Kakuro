@@ -32,6 +32,7 @@ import {
   saveSettings,
   saveFitsPuzzle,
   retireGeneratedPuzzles,
+  savedNumbers,
   unfinishedSaves,
   unplayedNumbers,
 } from './game/storage.ts';
@@ -475,9 +476,21 @@ class App implements AppContext {
     this.playPuzzle({ size, level, number });
   }
 
-  /** Unplayed numbers, or all of them once the level has been finished off. */
+  /**
+   * The numbers this belt may deal as a new puzzle: unplayed, and without a
+   * game of the player's own parked on them. Those are offered by name under
+   * the belts and in Stats, and dealing one as new handed the player their own
+   * half-played board without a word about where it came from.
+   *
+   * Falling back twice: to the parked ones once nothing else is unplayed, and
+   * to the whole pool once the belt has been finished off. A belt always deals
+   * something.
+   */
   private choosableNumbers(size: Size, level: Level): number[] {
     const unplayed = unplayedNumbers(this.history, { size, level }, this.poolSize);
+    const parked = savedNumbers({ size, level });
+    const fresh = unplayed.filter((number) => !parked.has(number));
+    if (fresh.length > 0) return fresh;
     return unplayed.length > 0 ? unplayed : Array.from({ length: this.poolSize }, (_, i) => i + 1);
   }
 

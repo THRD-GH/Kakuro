@@ -2,7 +2,7 @@ import './kit/updates.css';
 import './style.css';
 import type { Level, PuzzleId, Size } from './core/types.ts';
 import { displayPuzzleId, formatPuzzleId } from './core/types.ts';
-import { getPuzzle, prefetch } from './game/generate.ts';
+import { callOff, getPuzzle, prepare } from './game/generate.ts';
 import { registerServiceWorker } from './kit/updates.ts';
 import {
   HOME,
@@ -226,6 +226,13 @@ class App implements AppContext {
     // drawn again, as it is for another board size, and arms nothing.
     const came = !this.onMenu || this.play !== null;
     this.ticket += 1;
+    /*
+     * Nobody is waiting for a puzzle any more. The worker used to finish the
+     * one it had been given whatever happened, so the player who pressed
+     * Cancel on a Huge grid and asked for another waited out both. What is
+     * being made in advance is not touched.
+     */
+    callOff();
     // Read afresh, in case another copy of the game has recorded something.
     this.history = loadHistory();
     closeAllOverlays();
@@ -362,7 +369,8 @@ class App implements AppContext {
 
     void getPuzzle(id)
       .then((puzzle) => {
-        if (mine !== this.ticket) return;
+        // Called off: the player left the waiting page, and the worker with it.
+        if (puzzle === null || mine !== this.ticket) return;
         this.play?.destroy();
         const save = loadSaveFor(id);
         if (save && !saveFitsPuzzle(save, puzzle)) {
@@ -464,7 +472,7 @@ class App implements AppContext {
     if (rest.length === 0) return;
     const next = rest[Math.floor(Math.random() * rest.length)];
     this.onDeck.set(`${size}-${level}`, next);
-    prefetch({ size, level, number: next });
+    void prepare({ size, level, number: next });
   }
 
   // ----------------------------------------------------------------- settings

@@ -396,7 +396,7 @@ test('what a link holds can be read without taking it in', () => {
   const link = backupOf({ '9-1-4': { finished: true, bestMs: 61_000 } }, [aSave(5, 5_000)]);
 
   const looking = arrivingGames(link);
-  assert.deepEqual(looking, { history: 1, saves: 1, settingsOnly: false, nothingNew: false });
+  assert.deepEqual(looking, { history: 1, saves: 1, damaged: 0, settingsOnly: false, nothingNew: false });
   assert.deepEqual(Object.keys(loadHistory()), [], 'looking changed nothing');
   assert.deepEqual(unfinishedSaves(), []);
 });
@@ -422,15 +422,26 @@ test('a link from an older generator brings nothing but its settings', () => {
   assert.deepEqual(Object.keys(loadHistory()), []);
 });
 
-test('a damaged link is refused whole, as a damaged file is', () => {
+test('a link from another game is refused, and a damaged game in one is left behind', () => {
   store.clear();
   saveHistory({ '9-1-1': { finished: true } });
   assert.throws(() => mergeBackup({ app: 'sudoku' }), /not a Kakuro backup/);
-  assert.throws(
-    () => mergeBackup(backupOf({}, [{ id: { size: 9, level: 1, number: 1 }, values: [], marks: [] }])),
-    /damaged saved game/,
-  );
   assert.deepEqual(Object.keys(loadHistory()), ['9-1-1'], 'and nothing here was touched');
+
+  // One game in it is damaged and the other is not. The whole link used to be
+  // refused for it, times and all.
+  const link = backupOf({ '9-1-2': { finished: true, bestMs: 61_000 } }, [
+    { id: { size: 9, level: 1, number: 1 }, values: [], marks: [] } as unknown as ReturnType<typeof aSave>,
+    aSave(4, 5_000),
+  ]);
+  const brought = mergeBackup(link);
+  assert.equal(brought.damaged, 1);
+  assert.equal(brought.saves, 1, 'the whole one came over');
+  assert.deepEqual(
+    unfinishedSaves().map((save) => save.id.number),
+    [4],
+  );
+  assert.equal(loadHistory()['9-1-2']?.bestMs, 61_000, 'and so did the times');
 });
 
 // ------------------------------------------------------------------ backups
@@ -450,7 +461,7 @@ test('a backup restores history, settings and unfinished games', () => {
 
   store.clear();
   const restored = importBackup(backup);
-  assert.deepEqual(restored, { history: 2, saves: 1, settingsOnly: false, nothingNew: false });
+  assert.deepEqual(restored, { history: 2, saves: 1, damaged: 0, settingsOnly: false, nothingNew: false });
   assert.equal(loadSettings().theme, 'night');
   assert.equal(loadSettings().poolSize, 2500);
   assert.equal(loadHistory()['9-1-1']?.bestMs, 61000);
@@ -465,10 +476,25 @@ test('a file that is not a backup is refused and nothing is written', () => {
   const before = new Map(store);
   assert.throws(() => importBackup({ app: 'killer-sudoku', version: 1, history: {} }), /not a Kakuro backup/);
   assert.throws(() => importBackup('hello'), /not a Kakuro backup/);
+  assert.deepEqual(new Map(store), before);
+});
+
+test('a damaged game in a backup is left out and the rest comes in', () => {
+  /*
+   * The copy a player saves from a game that will not start is saved because
+   * one of the games on that device is damaged. Refusing the file for it hands
+   * back nothing and leaves the device as it was, so the file comes in without
+   * that game and the player is told how many stayed out.
+   */
+  seed();
   const damaged = JSON.parse(JSON.stringify(exportBackup()));
   damaged.saves[0].values = [1, 2, 3];
-  assert.throws(() => importBackup(damaged), /damaged saved game/);
-  assert.deepEqual(new Map(store), before);
+  store.clear();
+  const restored = importBackup(damaged);
+  assert.deepEqual(restored, { history: 2, saves: 0, damaged: 1, settingsOnly: false, nothingNew: false });
+  assert.equal(loadSettings().theme, 'night', 'the settings came in');
+  assert.equal(loadHistory()['9-1-1']?.bestMs, 61000, 'and the times');
+  assert.deepEqual(unfinishedSaves(), []);
 });
 
 test('a backup from another generator brings back settings only', () => {

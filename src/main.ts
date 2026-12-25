@@ -17,6 +17,7 @@ import {
   wasSentOn,
 } from './game/transfer.ts';
 import { showTheme, start } from './kit/page.ts';
+import { askToKeep, whenNotStored } from './kit/stored.ts';
 import { keepScreenAwake } from './kit/wakelock.ts';
 import {
   clearPuzzleLink,
@@ -53,6 +54,20 @@ const THEME_COLOUR: Record<Theme, string> = {
   day: '#f4efe5',
   contrast: '#000000',
 };
+
+/*
+ * A device with no room left, or one in private browsing, refuses to store
+ * anything. The game plays on, and now it says so rather than losing moves in
+ * silence: once, and again at most every ten minutes.
+ */
+whenNotStored(toast);
+
+/*
+ * And a word to the browser, which clears what a site has stored when the
+ * device runs short of space. It decides by itself, from how much the game is
+ * used, so it is worth asking at every start.
+ */
+askToKeep();
 
 /*
  * Before anything reads the history: New puzzles made by an older generator are

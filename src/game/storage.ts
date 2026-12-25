@@ -1,6 +1,7 @@
 import { GENERATOR_VERSION } from '../core/generator.ts';
 import type { Puzzle, PuzzleId, Size } from '../core/types.ts';
 import { formatPuzzleId, isSize, parsePuzzleId } from '../core/types.ts';
+import { read, write } from '../kit/stored.ts';
 
 /*
  * Everything this game keeps is under `kk:v1:`. The DanDoku games share one
@@ -155,31 +156,17 @@ export interface SavedGame {
   savedAt?: number;
 }
 
-function read<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw === null ? fallback : (JSON.parse(raw) as T);
-  } catch {
-    return fallback;
-  }
-}
-
-/**
- * Whether it was written.
+/*
+ * Reading and writing are the kit's: `read` falls back, and `write` says
+ * whether it was kept.
  *
  * A full quota throws, and private browsing refuses outright. The game plays
  * on either way, but a caller that takes a refused write for a kept one is
  * worse than one that forgets: it believes the stored game is its own doing,
- * and puts that older board back over whatever is on the screen.
+ * and puts that older board back over whatever is on the screen. The kit also
+ * tells the player, once every ten minutes rather than on every move, through
+ * whatever whenNotStored was given.
  */
-function write(key: string, value: unknown): boolean {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 // ------------------------------------------------------------------ settings
 
@@ -776,6 +763,8 @@ export function exportBackup(): Backup {
 export interface Restored {
   history: number;
   saves: number;
+  /** Saved games in the file that were damaged and were left out. */
+  damaged: number;
   /** True when the backup came from another generator and only its settings were taken. */
   settingsOnly: boolean;
   /** True when nothing in it would change, or did change, anything here. */
@@ -789,7 +778,7 @@ export interface Restored {
  * from elsewhere is refused outright, since the player still has whatever
  * they had before it.
  */
-function checkedBackup(raw: unknown): Partial<Backup> & { history: History; saves: SavedGame[] } {
+function checkedBackup(raw: unknown): Partial<Backup> & { history: History; saves: SavedGame[]; damaged: number } {
   const data = raw as Partial<Backup> | null;
   if (!data || typeof data !== 'object' || data.app !== 'kakuro' || data.version !== 1) {
     throw new Error('That is not a Kakuro backup.');
@@ -797,12 +786,20 @@ function checkedBackup(raw: unknown): Partial<Backup> & { history: History; save
   if (typeof data.history !== 'object' || data.history === null || Array.isArray(data.history)) {
     throw new Error('That backup is damaged.');
   }
-  const saves = Array.isArray(data.saves) ? data.saves : [];
-  for (const save of saves) {
+  /*
+   * A damaged game is left out and the rest comes in. It used to refuse the
+   * whole file, which is the one answer that helps nobody: the copy a player
+   * saves from a game that will not start is saved precisely because one of
+   * the games on that device is damaged, and refusing it hands back nothing
+   * and keeps the broken device broken. Settings, times and the other games
+   * are all still worth having.
+   */
+  const whole = (Array.isArray(data.saves) ? data.saves : []).filter((save) => {
     const id = filedAs(save);
-    if (!id || !wholeSave(save, id)) throw new Error('That backup has a damaged saved game.');
-  }
-  return { ...data, history: filledIn(data.history), saves };
+    return id !== null && wholeSave(save, id);
+  });
+  const damaged = (Array.isArray(data.saves) ? data.saves.length : 0) - whole.length;
+  return { ...data, history: filledIn(data.history), saves: whole, damaged };
 }
 
 /**
@@ -816,7 +813,7 @@ export function importBackup(raw: unknown): Restored {
   const settings = { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) };
   write(KEY.settings, settings);
   if (data.generator !== GENERATOR_VERSION) {
-    return { history: 0, saves: 0, settingsOnly: true, nothingNew: false };
+    return { history: 0, saves: 0, damaged: 0, settingsOnly: true, nothingNew: false };
   }
 
   const table: SaveTable = {};
@@ -830,6 +827,7 @@ export function importBackup(raw: unknown): Restored {
   return {
     history: Object.keys(data.history).length,
     saves: Object.keys(table).length,
+    damaged: data.damaged,
     settingsOnly: false,
     nothingNew: false,
   };
@@ -892,6 +890,8 @@ interface Merge {
   saves: SaveTable;
   puzzles: number;
   games: number;
+  /** Games in the link that were damaged and were left out. */
+  damaged: number;
   settingsOnly: boolean;
   /** The newest moment stamped on any game in the link, taken or not. */
   seen: number;
@@ -938,7 +938,7 @@ function planMerge(data: ReturnType<typeof checkedBackup>): Merge {
   const offered = settingsAreUntouched() && data.settings ? { ...DEFAULT_SETTINGS, ...data.settings } : null;
   const settings = offered && JSON.stringify(offered) !== JSON.stringify(loadSettings()) ? offered : null;
   if (data.generator !== GENERATOR_VERSION) {
-    return { settings, history: {}, saves: {}, puzzles: 0, games: 0, settingsOnly: true, seen: 0 };
+    return { settings, history: {}, saves: {}, puzzles: 0, games: 0, damaged: 0, settingsOnly: true, seen: 0 };
   }
 
   const history = loadHistory();
@@ -988,6 +988,7 @@ function planMerge(data: ReturnType<typeof checkedBackup>): Merge {
     saves: Object.fromEntries(newest),
     puzzles,
     games,
+    damaged: data.damaged,
     settingsOnly: false,
     seen,
   };
@@ -997,6 +998,7 @@ function totalled(plan: Merge): Restored {
   return {
     history: plan.puzzles,
     saves: plan.games,
+    damaged: plan.damaged,
     settingsOnly: plan.settingsOnly,
     nothingNew: plan.puzzles === 0 && plan.games === 0 && plan.settings === null,
   };

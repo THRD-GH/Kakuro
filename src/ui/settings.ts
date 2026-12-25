@@ -1,5 +1,6 @@
 import type { KeypadSide, LandscapeSide, Settings, Theme } from '../game/storage.ts';
 import { POOL_SIZES, exportBackup, importBackup, saveSettings } from '../game/storage.ts';
+import { openBackup, saveFile } from '../kit/stored.ts';
 import { checkForUpdate, whenUpdateLands } from '../kit/updates.ts';
 import type { AppContext } from './app-context.ts';
 import { BACKGROUNDS, customPhoto, forgetPhoto, keepPhoto } from './backgrounds.ts';
@@ -371,10 +372,7 @@ export function openSettings(app: AppContext): void {
    */
   const exportData = el('button', { type: 'button', text: 'Export data' });
   exportData.addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(exportBackup(), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    el('a', { href: url, download: 'kakuro-backup.json' }).click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile('kakuro-backup.json', exportBackup());
     toast('Backup downloaded.');
   });
 
@@ -384,16 +382,20 @@ export function openSettings(app: AppContext): void {
     const chosen = file.files?.[0];
     file.value = '';
     if (!chosen) return;
-    void chosen
-      .text()
-      .then((text) => {
-        const restored = importBackup(JSON.parse(text) as unknown);
+    /*
+     * The kit opens it and says what is wrong with a file that is not one of
+     * these, where a wrong file used to be answered in the browser's own words:
+     * "Unexpected token 'h', \"hello\" is not valid JSON".
+     */
+    void openBackup(chosen, 'kakuro', 'Kakuro', (data) => importBackup(data))
+      .then((restored) => {
         // Settings closes on the way back to the menu.
         app.reload();
+        const left = restored.damaged === 0 ? '' : ` ${many(restored.damaged, 'game')} in it could not be read and stayed out.`;
         toast(
           restored.settingsOnly
             ? 'Settings restored. That backup is from an older set of puzzles, so its history and games were left out.'
-            : `Restored ${many(restored.history, 'puzzle')} and ${many(restored.saves, 'game')}.`,
+            : `Restored ${many(restored.history, 'puzzle')} and ${many(restored.saves, 'game')}.${left}`,
         );
       })
       .catch((err: unknown) => toast(err instanceof Error ? err.message : 'Could not read that file.'));

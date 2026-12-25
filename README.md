@@ -63,7 +63,7 @@ why there is no Notes mode.
 | Tap a keypad digit | Toggle that digit in the cell |
 | Hold a digit, or double-tap it | Force it in as the answer, tidying the marks in both its runs |
 | Hold Clear | Empty the cell |
-| Hold Marks | Pencil in what is possible in every cell — no further |
+| Hold Marks | Pencil in what is possible in every cell — no further, and never wider than what is there |
 
 Keyboard: arrows move, `1`–`9` toggle, `Shift`+digit or a quick double press forces, `Delete` or
 `Backspace` clears, `M` fills the marks, `Z` undoes and `Y` redoes. When Check or
@@ -275,7 +275,15 @@ take its size: two opposite mistakes, one message, and the wrong direction to
 go looking in half the time.
 
 **Marks** pencils in what is *possible* in every cell at once — and possible
-is where it stops. A digit is offered when nothing in the rules has ruled it
+is where it stops. It also stops at what is already in the cell: a cell with
+marks keeps only those of them the rules still allow, so pressing it narrows
+and never widens. It wrote the rules' answer straight over the cell until
+25 December, which undid the player's own work — a run pencilled with one
+combination off the table, `1 2 7 8 9`, came back holding all nine digits. A
+cell whose marks the rules rule out *entirely* is the one exception and is
+filled afresh, since marks are the player's own statement about a cell and can
+be wrong, and a cell left blank would be one told it is impossible with nothing
+to say why. A digit is offered when nothing in the rules has ruled it
 out: it is not already written in either run through the cell, and it appears
 in at least one set that adds up to what that run has left. Working out which
 of those survive is the puzzle. Doing that for the player is not saving them

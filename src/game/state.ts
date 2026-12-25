@@ -220,13 +220,30 @@ export class Game {
     this.flagged.delete(cell);
   }
 
-  /** Pencil in every candidate the rules have not already ruled out. */
+  /**
+   * Pencil in every candidate the rules have not already ruled out, without
+   * undoing the narrowing already done.
+   *
+   * It used to write the rules' answer straight over whatever was in the
+   * cell, which widened it: a run pencilled with one combination off the
+   * table, `1 2 7 8 9`, came back holding all nine digits, and an hour of
+   * working a cell down to two came back to five. So a cell that has marks
+   * keeps only those of them the rules still allow — narrowing, never
+   * widening — and a cell with none is filled.
+   *
+   * Unless the rules leave nothing at all. Marks are the player's own
+   * statement about a cell and can be wrong, and a cell left blank by this
+   * would be a cell told it is impossible with no way to see why, so there
+   * the rules' answer is written in and the mistaken marks go.
+   */
   fillMarks(candidates: (cell: number) => number): boolean {
     let changed = false;
     for (let cell = 0; cell < this.values.length; cell++) {
       if (this.isClue(cell) || this.values[cell]) continue;
-      const next = candidates(cell);
-      if (this.marks[cell] === next) continue;
+      const allowed = candidates(cell);
+      const held = this.marks[cell];
+      const next = held === 0 || (held & allowed) === 0 ? allowed : held & allowed;
+      if (held === next) continue;
       if (!changed) this.remember();
       changed = true;
       this.marks[cell] = next;

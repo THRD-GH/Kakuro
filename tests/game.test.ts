@@ -358,3 +358,29 @@ test('a game taken in from another copy of the page', () => {
   assert.equal(parked.running, false);
   assert.equal(parked.time, 90_000);
 });
+
+test('filling the marks narrows what is in a cell and never widens it', () => {
+  const game = newGame();
+  const cell = firstAnswerCell();
+  const allowed = bit(1) | bit(2) | bit(7) | bit(8) | bit(9);
+
+  // Narrowed by hand, to two of the five the rules allow.
+  game.marks[cell] = bit(8) | bit(9);
+  game.fillMarks((at) => (at === cell ? allowed : 0));
+  assert.equal(game.marks[cell], bit(8) | bit(9), 'the work done by hand was thrown away');
+
+  // A cell with nothing in it is filled.
+  const empty = puzzle.solution.findIndex((digit, at) => digit > 0 && at !== cell);
+  game.fillMarks((at) => (at === empty ? allowed : game.marks[at]));
+  assert.equal(game.marks[empty], allowed);
+});
+
+test('marks the rules rule out entirely are replaced rather than left empty', () => {
+  const game = newGame();
+  const cell = firstAnswerCell();
+  const allowed = bit(1) | bit(2);
+
+  game.marks[cell] = bit(8) | bit(9);
+  game.fillMarks((at) => (at === cell ? allowed : 0));
+  assert.equal(game.marks[cell], allowed, 'a cell was left with nothing in it');
+});

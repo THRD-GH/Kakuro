@@ -1,6 +1,7 @@
 import { GENERATOR_VERSION } from '../core/generator.ts';
 import type { Puzzle, PuzzleId, Size } from '../core/types.ts';
 import { formatPuzzleId, isSize, parsePuzzleId } from '../core/types.ts';
+import { daysWith } from '../kit/days.ts';
 import { read, write } from '../kit/stored.ts';
 
 /*
@@ -16,6 +17,8 @@ const KEY = {
   cache: 'kk:v1:cache',
   /** Which generator made the New puzzles this device is holding. */
   generator: 'kk:v1:generator',
+  /** The days a puzzle was solved on, for the streak. */
+  days: 'kk:v1:days',
   /** When this address handed its games to the one the game moved to. */
   taken: 'kk:v1:taken',
 } as const;
@@ -295,6 +298,7 @@ export function withFinish(
   ms: number,
   hints: number,
   checks: number,
+  now = Date.now(),
 ): History {
   const key = historyKey(id);
   const entry = history[key] ?? { finished: false };
@@ -307,7 +311,7 @@ export function withFinish(
       // Solved again, so out of the pool again.
       released: false,
       bestMs: best ? ms : entry.bestMs,
-      bestAt: best ? Date.now() : entry.bestAt,
+      bestAt: best ? now : entry.bestAt,
       hints: best ? hints : (entry.hints ?? hints),
       checks: best ? checks : (entry.checks ?? checks),
     },
@@ -318,9 +322,32 @@ export function recordStart(id: PuzzleId): History {
   return amendHistory((history) => withStart(history, id));
 }
 
-export function recordFinish(id: PuzzleId, ms: number, hints: number, checks: number): History {
-  return amendHistory((history) => withFinish(history, id, ms, hints, checks));
+export function recordFinish(
+  id: PuzzleId,
+  ms: number,
+  hints: number,
+  checks: number,
+  now = Date.now(),
+): History {
+  // The day first: the finish below may move an earlier best time's date, and
+  // the day it stood on would go with it.
+  rememberDay(now);
+  return amendHistory((history) => withFinish(history, id, ms, hints, checks, now));
 }
+
+/*
+ * The days a puzzle was solved on.
+ *
+ * They are a list of their own, in the kit, because the history holds one date
+ * for each puzzle: that of its best time. Counted from there, beating an old
+ * time moved the date and left a hole in the streak, and a day on which only
+ * slower times were set was no day at all. A puzzle put back in the pool keeps
+ * its day either way, as it has since 322a101: solving something on Tuesday is
+ * still something solved on Tuesday.
+ */
+export const { loadDays, rememberDay, streak, replaceDays, addDays } = daysWith(KEY.days, () =>
+  Object.values(loadHistory()).flatMap(({ finished, bestAt }) => (finished && bestAt ? [bestAt] : [])),
+);
 
 /** Put a puzzle back in the unplayed pool, as the bin in the picker does. */
 export function forgetPuzzle(history: History, id: PuzzleId): History {
@@ -413,20 +440,16 @@ export interface TotalStats {
   best: { id: PuzzleId; ms: number } | null;
   hints: number;
   checks: number;
-  /** Days in a row, up to today, with at least one puzzle solved. */
-  streak: number;
   /** Puzzles solved per belt, indexed 1 to 6. */
   byLevel: number[];
 }
 
-/** The day a timestamp falls on, in the reader's own time zone. */
-const dayNumber = (ms: number): number => {
-  const d = new Date(ms);
-  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
-};
-
-/** Everything played, across every board and belt, as killer-sudoku totals its own. */
-export function totalStats(history: History, now = Date.now()): TotalStats {
+/**
+ * Everything played, across every board and belt, as killer-sudoku totals its
+ * own. The streak is not here: it is kept day by day, beside the history
+ * rather than read off it, so `streak()` is what Stats asks.
+ */
+export function totalStats(history: History): TotalStats {
   const out: TotalStats = {
     played: 0,
     finished: 0,
@@ -434,11 +457,9 @@ export function totalStats(history: History, now = Date.now()): TotalStats {
     best: null,
     hints: 0,
     checks: 0,
-    streak: 0,
     byLevel: new Array<number>(7).fill(0),
   };
   let total = 0;
-  const days = new Set<number>();
 
   for (const [key, record] of Object.entries(history)) {
     const id = parsePuzzleId(key);
@@ -446,14 +467,9 @@ export function totalStats(history: History, now = Date.now()): TotalStats {
     /*
      * A puzzle put back in the pool counts as unplayed everywhere here, as it
      * does on the menu and in what is left of a pool. The one thing it does
-     * not undo is the day: solving something on Tuesday is still something
-     * solved on Tuesday, and a streak that broke itself when a puzzle was put
-     * back would be rewriting what happened.
+     * not undo is the day it was solved on, which is the days' business now.
      */
-    if (record.released) {
-      if (record.bestAt !== undefined) days.add(dayNumber(record.bestAt));
-      continue;
-    }
+    if (record.released) continue;
     out.played++;
     out.hints += record.hints ?? 0;
     out.checks += record.checks ?? 0;
@@ -462,18 +478,8 @@ export function totalStats(history: History, now = Date.now()): TotalStats {
     total += record.bestMs;
     out.byLevel[id.level] = (out.byLevel[id.level] ?? 0) + 1;
     if (out.best === null || record.bestMs < out.best.ms) out.best = { id, ms: record.bestMs };
-    if (record.bestAt !== undefined) days.add(dayNumber(record.bestAt));
   }
   out.averageMs = out.finished > 0 ? Math.round(total / out.finished) : null;
-
-  // Counted back from today, or from yesterday when today has not been played
-  // yet: an evening habit should not read as broken all morning.
-  const today = dayNumber(now);
-  let day = days.has(today) ? today : today - 1;
-  while (days.has(day)) {
-    out.streak++;
-    day--;
-  }
   return out;
 }
 
@@ -744,6 +750,8 @@ export interface Backup {
   generator: number;
   settings: Settings;
   history: History;
+  /** The days a puzzle was solved on. */
+  days: number[];
   saves: SavedGame[];
 }
 
@@ -756,6 +764,7 @@ export function exportBackup(): Backup {
     generator: GENERATOR_VERSION,
     settings: loadSettings(),
     history: loadHistory(),
+    days: loadDays(),
     saves: Object.values(loadSaves()),
   };
 }
@@ -824,6 +833,9 @@ export function importBackup(raw: unknown): Restored {
   }
   write(KEY.history, data.history);
   write(KEY.save, table);
+  // Import replaces, this included. A file with no days in it was made by an
+  // older version, and the days then come from the history that came with it.
+  replaceDays(data.days);
   return {
     history: Object.keys(data.history).length,
     saves: Object.keys(table).length,
@@ -892,6 +904,8 @@ interface Merge {
   games: number;
   /** Games in the link that were damaged and were left out. */
   damaged: number;
+  /** The days the other device solved something on. */
+  days: number[];
   settingsOnly: boolean;
   /** The newest moment stamped on any game in the link, taken or not. */
   seen: number;
@@ -938,7 +952,7 @@ function planMerge(data: ReturnType<typeof checkedBackup>): Merge {
   const offered = settingsAreUntouched() && data.settings ? { ...DEFAULT_SETTINGS, ...data.settings } : null;
   const settings = offered && JSON.stringify(offered) !== JSON.stringify(loadSettings()) ? offered : null;
   if (data.generator !== GENERATOR_VERSION) {
-    return { settings, history: {}, saves: {}, puzzles: 0, games: 0, damaged: 0, settingsOnly: true, seen: 0 };
+    return { settings, history: {}, saves: {}, puzzles: 0, games: 0, damaged: 0, days: [], settingsOnly: true, seen: 0 };
   }
 
   const history = loadHistory();
@@ -989,6 +1003,7 @@ function planMerge(data: ReturnType<typeof checkedBackup>): Merge {
     puzzles,
     games,
     damaged: data.damaged,
+    days: Array.isArray(data.days) ? data.days : [],
     settingsOnly: false,
     seen,
   };
@@ -1027,6 +1042,8 @@ export function mergeBackup(raw: unknown): Restored {
   if (!plan.settingsOnly) {
     saveHistory(plan.history);
     write(KEY.save, plan.saves);
+    // A link adds, so the days of both devices stand.
+    addDays(plan.days);
     // Everything this link held counts as offered, whether it was taken or
     // not, so that the same link cannot keep offering it.
     if (plan.seen > 0) write(KEY.taken, plan.seen);

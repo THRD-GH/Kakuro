@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { GENERATOR_VERSION, generatePuzzle } from '../src/core/generator.ts';
+import { dayNumber } from '../src/kit/days.ts';
 import {
   DEFAULT_SETTINGS,
   amendHistory,
@@ -16,6 +17,7 @@ import {
   exportBackup,
   finishedCount,
   importBackup,
+  loadDays,
   loadHistory,
   loadSettings,
   MAX_SAVES,
@@ -29,6 +31,7 @@ import {
   resetPool,
   saveHistory,
   saveSettings,
+  streak,
   totalStats,
   unfinishedSaves,
   unplayedNumbers,
@@ -600,7 +603,7 @@ test('a released puzzle is back in the pool but keeps its best time, until it is
   assert.equal(unplayedNumbers(history, { size: 9, level: 1 }, 10).includes(7), false);
 });
 
-test('the totals count every board and belt, with the best, the streak and solves per belt', () => {
+test('the totals count every board and belt, with the best and solves per belt', () => {
   const day = 86_400_000;
   const now = new Date(2026, 8, 15, 12).getTime();
   const history = {
@@ -609,16 +612,53 @@ test('the totals count every board and belt, with the best, the streak and solve
     '20-6-9': { finished: true, bestMs: 300000, bestAt: now - 3 * day, hints: 0, checks: 0 },
     '16-2-5': { finished: false, startedAt: now - day },
   };
-  const totals = totalStats(history, now);
+  const totals = totalStats(history);
   assert.equal(totals.played, 4);
   assert.equal(totals.finished, 3);
   assert.equal(totals.averageMs, Math.round((60000 + 45000 + 300000) / 3));
   assert.deepEqual(totals.best, { id: { size: 12, level: 3, number: 4 }, ms: 45000 });
-  // Today and yesterday; the day before that has nothing, so the run stops.
-  assert.equal(totals.streak, 2);
   assert.deepEqual([totals.byLevel[1], totals.byLevel[3], totals.byLevel[6], totals.byLevel[2]], [1, 1, 1, 0]);
   assert.equal(totals.hints, 1);
   assert.equal(totals.checks, 2);
+});
+
+test('beating an old time leaves the streak alone, and a slower day still counts', () => {
+  /*
+   * Both of these used to come off the history, which holds one date for each
+   * puzzle: that of its best time. Beating a time on Thursday moved Tuesday's
+   * date to Thursday and took Tuesday out of the streak, and a Wednesday spent
+   * failing to beat it was never a day at all.
+   */
+  const day = 86_400_000;
+  const now = new Date(2026, 8, 15, 12).getTime();
+  store.clear();
+  const id = { size: 9 as const, level: 1 as const, number: 1 };
+
+  recordFinish(id, 60_000, 0, 0, now - 2 * day);
+  recordFinish(id, 90_000, 0, 0, now - day);
+  recordFinish(id, 50_000, 0, 0, now);
+  assert.deepEqual(loadDays(), [dayNumber(now - 2 * day), dayNumber(now - day), dayNumber(now)]);
+  assert.equal(streak(now), 3);
+  assert.equal(loadHistory()['9-1-1']?.bestMs, 50_000, 'and the best time is still the best');
+});
+
+test('the days come back from a backup, and a link adds the other device\u2019s', () => {
+  const day = 86_400_000;
+  const now = new Date(2026, 8, 15, 12).getTime();
+  store.clear();
+  recordFinish({ size: 9, level: 1, number: 1 }, 60_000, 0, 0, now);
+  const mine = JSON.parse(JSON.stringify(exportBackup()));
+  assert.deepEqual(mine.days, [dayNumber(now)]);
+
+  // A link from a device that played on the two days before.
+  const theirs = JSON.parse(JSON.stringify(mine));
+  theirs.days = [dayNumber(now - 2 * day), dayNumber(now - day)];
+  mergeBackup(theirs);
+  assert.equal(streak(now), 3, 'the days of both devices stand');
+
+  // Import replaces, this included.
+  importBackup(mine);
+  assert.deepEqual(loadDays(), [dayNumber(now)]);
 });
 
 test('a board and belt is summed on its own, and resetting it takes its unfinished games with it', () => {
@@ -832,7 +872,7 @@ test('a puzzle put back in the pool counts as unplayed, and still counts for the
   const before = totalStats(loadHistory());
   assert.equal(before.played, 2);
   assert.equal(before.finished, 2);
-  assert.equal(before.streak, 1);
+  assert.equal(streak(), 1);
 
   const history = amendHistory((h) => releasePuzzle(h, two));
 
@@ -844,7 +884,7 @@ test('a puzzle put back in the pool counts as unplayed, and still counts for the
   assert.equal(after.byLevel[3], 1);
   assert.equal(after.hints, 1);
   // The day it was solved on is not undone by putting it back.
-  assert.equal(after.streak, 1);
+  assert.equal(streak(), 1);
 
   const pooled = poolStats(history, pool);
   assert.equal(pooled.played, 1);

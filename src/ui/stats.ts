@@ -7,6 +7,7 @@ import {
   poolStats,
   releasePuzzle,
   resetPool,
+  streak,
   totalStats,
   unfinishedSaves,
 } from '../game/storage.ts';
@@ -60,6 +61,7 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
   const drawTotals = (): void => {
     clear(totals);
     const t = totalStats(app.history);
+    const days = streak();
     if (t.played === 0) {
       totals.append(el('p', { class: 'picker-summary', text: 'Nothing played yet. Every puzzle you open is counted here.' }));
       return;
@@ -70,7 +72,7 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
       tile(String(t.finished), `solved of ${t.played}`),
       tile(t.averageMs === null ? '—' : formatTime(t.averageMs), 'average'),
       tile(t.best === null ? '—' : formatTime(t.best.ms), t.best === null ? 'best' : `best · ${displayPuzzleId(t.best.id)}`),
-      tile(String(t.streak), t.streak === 1 ? 'day streak' : 'days streak'),
+      tile(String(days), days === 1 ? 'day streak' : 'days streak'),
       tile(String(t.hints), t.hints === 1 ? 'hint' : 'hints'),
       tile(String(t.checks), t.checks === 1 ? 'check' : 'checks'),
       // Where the solving has actually happened, belt by belt.

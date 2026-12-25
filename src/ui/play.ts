@@ -1345,7 +1345,7 @@ export class PlayScreen {
           {
             label: 'Next puzzle',
             primary: true,
-            onClick: () => this.app.playRandom(this.game.id.level),
+            onClick: () => this.app.playRandom(this.game.id.level, this.game.id.size),
           },
         ],
       },

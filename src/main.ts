@@ -422,11 +422,23 @@ class App implements AppContext {
    */
   private onDeck = new Map<string, number>();
 
-  playRandom(level: Level): void {
+  /**
+   * A puzzle of this belt, on this board.
+   *
+   * The board is named rather than read off the menu, because the game on the
+   * screen is not always on the board the menu is set to: a link, and the
+   * unfinished game picked up from the row under the belts, both open
+   * whichever board they were saved on. "Next puzzle" there used to deal on
+   * the menu's board instead, so finishing a Small game while the menu said
+   * Medium moved the player to a 12x12 without a word — and the puzzle made
+   * ready in advance, which is made for the board just played, was thrown
+   * away with it.
+   */
+  playRandom(level: Level, board?: Size): void {
     // Which numbers are still unplayed is the stored list's to say, not this
     // copy's: another may have finished half the belt since this page opened.
     this.history = loadHistory();
-    const size = this.size;
+    const size = board ?? this.size;
     const key = `${size}-${level}`;
     const from = this.choosableNumbers(size, level);
     const waiting = this.onDeck.get(key);

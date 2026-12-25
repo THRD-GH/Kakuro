@@ -64,5 +64,5 @@ export interface AppContext {
   openHelp(): void;
   openSettings(): void;
   playPuzzle(id: PuzzleId): void;
-  playRandom(level: Level): void;
+  playRandom(level: Level, board?: Size): void;
 }

@@ -10,8 +10,8 @@
  * without a browser. `play.ts` does the measuring.
  */
 
-import { placeClear } from './keep-clear.ts';
-import type { Box, Place } from './keep-clear.ts';
+import { placeClear } from '../kit/keep-clear.ts';
+import type { Box, Place } from '../kit/keep-clear.ts';
 
 /**
  * The least room a note is given anywhere. A heading and two lines of print;

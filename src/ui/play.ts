@@ -38,7 +38,7 @@ import { CombosBar, dodgeSide, fillCandidates } from './combos.ts';
 import type { StripSide } from './combos.ts';
 import { clear, el, formatTime } from '../kit/dom.ts';
 import { clearerEnd, placeOverBoard, roomBeside } from './hint-place.ts';
-import type { Box } from './keep-clear.ts';
+import type { Box } from '../kit/keep-clear.ts';
 import { digitOf } from './keys.ts';
 import { DOUBLE_MS, bindPan, bindTap } from './pointer.ts';
 import { closeTopOverlay, confirmPanel, openOverlay, TAP_GUARD_MS, toast } from './overlay.ts';

@@ -4,8 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { Box } from '../src/ui/keep-clear.ts';
-import { placeClear } from '../src/ui/keep-clear.ts';
+import type { Box } from '../src/kit/keep-clear.ts';
+import { placeClear } from '../src/kit/keep-clear.ts';
 import { LEAST, clearerEnd, placeOverBoard, roomBeside } from '../src/ui/hint-place.ts';
 
 /** The board's window: the part of it the note may use. */

@@ -175,7 +175,7 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
           onTap: () =>
             confirmPanel(
               `Put ${displayPuzzleId(id)} back in the pool?`,
-              'It counts as unplayed again, and its best time goes with it.',
+              'It counts as unplayed again and will be dealt again. Its best time stays on its row here.',
               'Put it back',
               back,
             ),

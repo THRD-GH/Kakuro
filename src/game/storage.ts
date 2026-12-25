@@ -406,6 +406,10 @@ export function poolStats(history: History, pool: Omit<PuzzleId, 'number'>): Poo
   for (const [key, record] of Object.entries(history)) {
     const id = parsePuzzleId(key);
     if (!id || id.size !== pool.size || id.level !== pool.level) continue;
+    // Put back in the pool, so unplayed again — which is what the question
+    // asked and what the count of what is left has always said. These two
+    // used to disagree on one line: "4 played, 3 solved. 498 of 500 left."
+    if (record.released) continue;
     played++;
     if (record.finished && record.bestMs !== undefined) {
       finished++;
@@ -452,6 +456,17 @@ export function totalStats(history: History, now = Date.now()): TotalStats {
   for (const [key, record] of Object.entries(history)) {
     const id = parsePuzzleId(key);
     if (!id) continue;
+    /*
+     * A puzzle put back in the pool counts as unplayed everywhere here, as it
+     * does on the menu and in what is left of a pool. The one thing it does
+     * not undo is the day: solving something on Tuesday is still something
+     * solved on Tuesday, and a streak that broke itself when a puzzle was put
+     * back would be rewriting what happened.
+     */
+    if (record.released) {
+      if (record.bestAt !== undefined) days.add(dayNumber(record.bestAt));
+      continue;
+    }
     out.played++;
     out.hints += record.hints ?? 0;
     out.checks += record.checks ?? 0;

@@ -792,3 +792,42 @@ test('a save the browser refuses is not taken for written', () => {
   assert.equal(taken.stored, true);
   assert.equal(JSON.parse(store.get(KEY) ?? '{}')['9-1-9'].savedAt, 300);
 });
+
+test('a puzzle put back in the pool counts as unplayed, and still counts for the streak', () => {
+  saveHistory({});
+  const pool = { size: 9 as const, level: 3 as const };
+  const one = { ...pool, number: 1 };
+  const two = { ...pool, number: 2 };
+  recordStart(one);
+  recordFinish(one, 100_000, 1, 0);
+  recordStart(two);
+  recordFinish(two, 200_000, 0, 0);
+
+  const before = totalStats(loadHistory());
+  assert.equal(before.played, 2);
+  assert.equal(before.finished, 2);
+  assert.equal(before.streak, 1);
+
+  const history = amendHistory((h) => releasePuzzle(h, two));
+
+  const after = totalStats(history);
+  assert.equal(after.played, 1, 'a puzzle back in the pool was still counted as played');
+  assert.equal(after.finished, 1);
+  assert.equal(after.averageMs, 100_000, 'its time was still in the average');
+  assert.equal(after.best?.id.number, 1);
+  assert.equal(after.byLevel[3], 1);
+  assert.equal(after.hints, 1);
+  // The day it was solved on is not undone by putting it back.
+  assert.equal(after.streak, 1);
+
+  const pooled = poolStats(history, pool);
+  assert.equal(pooled.played, 1);
+  assert.equal(pooled.finished, 1);
+  // What the pool line says and what the count of what is left says, together.
+  assert.equal(finishedCount(history, pool, 500), 1);
+
+  // Solved again, it is back in every count.
+  const back = amendHistory((h) => withFinish(h, two, 150_000, 0, 0));
+  assert.equal(totalStats(back).finished, 2);
+  assert.equal(poolStats(back, pool).played, 2);
+});

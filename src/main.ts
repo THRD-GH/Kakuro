@@ -382,6 +382,19 @@ class App implements AppContext {
     this.onMenu = false;
     this.statsReturn = null;
 
+    /*
+     * A game that was put down carries its own grid, so Resume opens it rather
+     * than searching the same one out again. Finding it again took 1.7 and 3.0
+     * seconds here for the largest board, and several times that on a phone,
+     * every time the puzzle was not among the last 24 kept: after a restored
+     * backup, that was every game in it.
+     */
+    const parked = loadSaveFor(id);
+    if (parked) {
+      this.openPuzzle(mine, id, parked.puzzle, parked);
+      return;
+    }
+
     clear(this.root);
     const cancel = el('button', { class: 'loading-cancel', type: 'button', text: 'Cancel' });
     cancel.addEventListener('click', () => this.goMenu());

@@ -557,6 +557,25 @@ function wholeSave(save: SavedGame, id: PuzzleId): boolean {
   return (
     Array.isArray(save.puzzle?.solution) &&
     save.puzzle.solution.length === cells &&
+    /*
+     * The grid itself, because Resume plays the one in the save rather than
+     * searching the same number out again. A file anyone can edit could
+     * otherwise put half a grid on the board.
+     */
+    save.puzzle.size === id.size &&
+    Array.isArray(save.puzzle.runs) &&
+    save.puzzle.runs.length > 0 &&
+    save.puzzle.runs.every(
+      (run) =>
+        (run?.dir === 'across' || run?.dir === 'down') &&
+        Number.isInteger(run.clue) &&
+        Number.isInteger(run.sum) &&
+        Array.isArray(run.cells) &&
+        run.cells.every((cell) => Number.isInteger(cell) && cell >= 0 && cell < cells),
+    ) &&
+    Number.isInteger(save.puzzle.difficulty) &&
+    save.puzzle.difficulty >= 1 &&
+    save.puzzle.difficulty <= 6 &&
     Array.isArray(save.values) &&
     save.values.length === cells &&
     Array.isArray(save.marks) &&

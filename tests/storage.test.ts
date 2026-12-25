@@ -192,7 +192,15 @@ test('a save that cannot be played is dropped rather than handed out', () => {
   answer[0] = 5;
   const sound = {
     id: { size: 9, level: 1, number: 7 },
-    puzzle: { size: 9, solution: answer, runs: [] },
+    puzzle: {
+      size: 9,
+      solution: answer,
+      // A grid, not only an answer: Resume plays the one in the save.
+      runs: [{ dir: 'across', clue: 0, cells: [0], sum: 5 }],
+      difficulty: 1,
+      seed: 1,
+      rating: 1,
+    },
     values: new Array(81).fill(0),
     marks: new Array(81).fill(0),
     elapsedMs: 0,
@@ -204,6 +212,8 @@ test('a save that cannot be played is dropped rather than handed out', () => {
     '9-1-1': { id: { size: 9, level: 1, number: 1 }, values: [], marks: [], savedAt: 1 },
     '9-1-2': { id: { size: 9, level: 1, number: 2 }, puzzle: { size: 9 }, values: [], marks: [], savedAt: 1 },
     '9-1-3': { id: { size: 9, level: 1, number: 3 }, puzzle: { size: 9, solution: new Array(81).fill(0) }, savedAt: 1 },
+    // Whole but for the grid in it, which Resume would have put on the board.
+    '9-1-4': { ...sound, id: { size: 9, level: 1, number: 4 }, puzzle: { size: 9, solution: answer, runs: [] } },
     '9-1-7': sound,
   };
   localStorage.setItem('kk:v1:save', JSON.stringify(damaged));

@@ -51,6 +51,27 @@ import { themeToggle } from './theme-toggle.ts';
  */
 const WIN_PANEL_DELAY_MS = 480;
 
+/**
+ * The smallest a cell may be before a board opens zoomed.
+ *
+ * It used to be a question about the window: boards of 16 and up started
+ * zoomed below 520px and never above it. But what makes a board unreadable is
+ * the size of its cells, and the window is only half of that sum — a 20x20 in
+ * a 1366x650 laptop window fits at 27px a cell, which puts its two-figure
+ * clues at 8px, smaller than anything else on the screen and well under what
+ * a thumb can hit. Measuring the cell catches that and leaves the boards that
+ * are already comfortable alone.
+ */
+const ZOOM_UNDER_PX = 32;
+
+/**
+ * Which boards the player has zoomed in or out of by hand, for as long as the
+ * app is open. Theirs beats ours: pressing the key on a board and coming back
+ * to it to find it ignored is the game arguing with them. Not stored, because
+ * it is an answer to this screen and this window rather than a setting.
+ */
+const zoomChoice = new Map<number, boolean>();
+
 export class PlayScreen {
   readonly node: HTMLElement;
 
@@ -329,7 +350,9 @@ export class PlayScreen {
     this.wide.addEventListener('change', this.replace);
     window.addEventListener('resize', this.replace);
     this.applyCombosSetting();
-    this.setZoom(puzzle.size >= 16 && window.innerWidth < 520);
+    // The player's own answer for this board if they have given one; the
+    // measured one otherwise, once there is a cell on the screen to measure.
+    this.setZoom(zoomChoice.get(puzzle.size) ?? (puzzle.size >= 16 && window.innerWidth < 520), false);
     this.tick();
     this.ticker = window.setInterval(() => this.tick(), 500);
     if (settled !== null) {
@@ -491,11 +514,26 @@ export class PlayScreen {
 
   /** Called once the play tree is in the document, so the selected cell can take focus. */
   attached(): void {
+    this.fitZoom();
     this.placeCombos();
     if (this.finished) return;
     if (this.board.selection >= 0) this.board.select(this.board.selection);
     this.undoButton.disabled = !this.game.canUndo;
     this.redoButton.disabled = !this.game.canRedo;
+  }
+
+  /**
+   * Zoom the board if its cells have come out too small to read, unless the
+   * player has already said what they want for this board. Here rather than
+   * in the constructor because it takes a measurement, and nothing can be
+   * measured until the screen is on the page. It runs before the first paint,
+   * so there is nothing to see of the change.
+   */
+  private fitZoom(): void {
+    if (this.zoomed || zoomChoice.has(this.game.puzzle.size)) return;
+    const cell = this.board.rectFor(this.game.puzzle.size + 1);
+    if (!cell || cell.width === 0 || cell.width >= ZOOM_UNDER_PX) return;
+    this.setZoom(true, false);
   }
 
   // -------------------------------------------------------------- furniture
@@ -741,7 +779,8 @@ export class PlayScreen {
     this.tick();
   }
 
-  private setZoom(on: boolean): void {
+  private setZoom(on: boolean, theirs = true): void {
+    if (theirs) zoomChoice.set(this.game.puzzle.size, on);
     this.zoomed = on;
     this.zoomButton.setAttribute('aria-pressed', String(on));
     this.zoomButton.classList.toggle('on', on);

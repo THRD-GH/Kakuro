@@ -39,7 +39,8 @@ import type { StripSide } from './combos.ts';
 import { clear, el, formatTime, many } from '../kit/dom.ts';
 import { clearerEnd, placeOverBoard, roomBeside } from './hint-place.ts';
 import type { Box } from '../kit/keep-clear.ts';
-import { digitOf } from './keys.ts';
+import type { DigitTap } from './keys.ts';
+import { digitOf, tapsToTakeBack } from './keys.ts';
 import { closeTopOverlay } from '../kit/panels.ts';
 import { bindTap, dropPresses } from '../kit/taps.ts';
 import { SLID_PX, bindPan, holdLight } from './touch.ts';
@@ -60,16 +61,6 @@ const WIN_PANEL_DELAY_MS = 480;
  * so the two cannot drift apart.
  */
 const DOUBLE_MS = 400;
-
-/**
- * How far back the taps a double tap has already delivered may lie. Longer
- * than the window itself, since the first of the pair is already that old by
- * the time the gesture is known, and longer again than the kit's 900 ms for a
- * pair the browser alone calls a double click: whichever way the gesture was
- * counted, its own two taps have to be found and taken back, or it would do
- * nothing at all.
- */
-const DOUBLE_BACK_MS = 1000;
 
 /**
  * Which boards the player has zoomed in or out of by hand, for as long as the
@@ -175,8 +166,8 @@ export class PlayScreen {
   };
   /** The last digit typed on a keyboard, to tell a double press from two presses. */
   private lastDigitKey: { digit: number; cell: number; at: number } | null = null;
-  /** The last few taps on the keypad, to take a double tap's own two back. */
-  private recentTaps: { digit: number; cell: number; at: number }[] = [];
+  /** The last few taps on the cell, to take a double tap's or double press's own two back. */
+  private recentTaps: DigitTap[] = [];
   /**
    * The layouts that put the controls beside the board, matching the
    * stylesheet's two queries: a wide screen, or a phone on its side. In both,
@@ -886,31 +877,19 @@ export class PlayScreen {
    * Tapped twice: the digit is the answer.
    *
    * Both taps have already gone into the cell — the kit delivers a double tap
-   * after the two taps it is made of — so they come out again before the digit
-   * is forced in. Otherwise the toggling would fight the force, and the gesture
-   * would stand in Undo as three moves rather than the one it was.
+   * after the two taps it is made of, and the keyboard follows it — so they
+   * come out again before the digit is forced in. Otherwise the toggling would
+   * fight the force, and the gesture would stand in Undo as three moves rather
+   * than the one it was.
    */
   private doubleDigit(digit: number): void {
     if (this.paused) return;
     const cell = this.target();
     if (cell < 0) return;
-    const now = performance.now();
-    let back = 0;
-    // Two, and never a third: the same digit tapped on and off a moment before
-    // that is the player's own doing and stands.
-    for (let at = this.recentTaps.length - 1; at >= 0 && back < 2; at--) {
-      const tap = this.recentTaps[at];
-      if (tap.digit !== digit || tap.cell !== cell || now - tap.at > DOUBLE_BACK_MS) break;
-      back++;
-    }
-    /*
-     * Both of them have to have gone into this cell. The same digit written
-     * into two cells one after the other is two taps on one key, which is a
-     * double tap as far as the key can tell — but it is plainly not one
-     * gesture, and forcing the second would strike marks off two whole runs on
-     * the strength of a misreading. Leave it the tap it was.
-     */
-    if (back < 2) return;
+    const back = tapsToTakeBack(this.recentTaps, digit, cell, performance.now());
+    // Its own two taps are not there to take back, so it was no gesture: leave
+    // the tap the tap it was.
+    if (back === 0) return;
     for (let i = 0; i < back; i++) this.game.undo();
     this.recentTaps.length = 0;
     this.force(digit);
@@ -1023,17 +1002,19 @@ export class PlayScreen {
       }
       /*
        * A quick second press of the same digit on the same cell forces it in,
-       * as a double-tap on the keypad does — within the keypad's own window,
-       * so the two cannot drift apart. The first press has already been taken
-       * as a toggle, exactly as the first tap is, and forcing settles the cell
-       * whatever that toggle did.
+       * as a double tap on the keypad does — within the keypad's own window, so
+       * the two cannot drift apart. The press is taken as a toggle first,
+       * exactly as the second tap of a pair is on the keypad, and the pair is
+       * then taken back together: however the gesture was made, it stands in
+       * Undo as the one move it was.
        */
       const now = performance.now();
       const cell = this.board.selection;
       const last = this.lastDigitKey;
       if (last && last.digit === digit && last.cell === cell && now - last.at < DOUBLE_MS) {
         this.lastDigitKey = null;
-        this.force(digit);
+        this.tap(digit);
+        this.doubleDigit(digit);
         return;
       }
       this.lastDigitKey = { digit, cell, at: now };

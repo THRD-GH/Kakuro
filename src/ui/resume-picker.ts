@@ -5,7 +5,8 @@ import type { AppContext } from './app-context.ts';
 import { BELTS } from './belt.ts';
 import { clear, el, formatDate, formatTime, timeAgo } from '../kit/dom.ts';
 import { binIcon } from './icons.ts';
-import { closeTopOverlay, confirmPanel, openOverlay, toast } from './overlay.ts';
+import { closeTopOverlay } from '../kit/panels.ts';
+import { confirmPanel, openOverlay, toast } from './overlay.ts';
 
 /**
  * Pick up or throw away any parked game.
@@ -66,10 +67,9 @@ export function openResumePicker(app: AppContext, onChanged: () => void): void {
   draw();
   openOverlay(el('div', { class: 'picker' }, summary, rows), {
     title: 'Unfinished games',
-    // Both ways out, because the button closes with `action` and tapping the
-    // shade or pressing Escape closes with `dismiss`.
-    actions: [{ label: 'Close', primary: true, onClick: finish }],
-    onDismiss: finish,
+    // However it went: the button, a tap beside it, Escape or Back.
+    actions: [{ label: 'Close', primary: true }],
+    onClosed: finish,
   });
 }
 

@@ -1578,6 +1578,11 @@ p {
   overflow: hidden;
 }
 
+/* The keyboard goes to the panel when it opens, so that no button has it. */
+.panel:focus {
+  outline: none;
+}
+
 .panel-head {
   padding: 0.9rem 1rem 0.6rem;
 }
@@ -1631,12 +1636,15 @@ p {
   left: 50%;
   bottom: 1.2rem;
   z-index: 80;
-  transform: translate(-50%, 1.5rem);
-  opacity: 0;
+  transform: translate(-50%, 0);
   pointer-events: none;
-  transition:
-    opacity 0.18s,
-    transform 0.18s;
+  /*
+   * A message is put on the page and taken away again rather than kept there
+   * and faded between two states, so it rises into place and then simply goes.
+   * Fading it out as well was a quarter of a second in which a line nobody was
+   * reading any more still covered the foot of the board.
+   */
+  animation: toast-in 0.18s ease-out;
   max-width: min(92vw, 28rem);
   padding: 0.55rem 0.9rem;
   border-radius: var(--radius);
@@ -1647,9 +1655,11 @@ p {
   text-align: center;
 }
 
-.toast.showing {
-  opacity: 1;
-  transform: translate(-50%, 0);
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 1.5rem);
+  }
 }
 
 /* --------------------------------------------------- panels: menu and help */

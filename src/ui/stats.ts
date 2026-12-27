@@ -16,7 +16,7 @@ import { BELTS } from './belt.ts';
 import { clear, el, formatDate, formatTime } from '../kit/dom.ts';
 import { backIcon } from './icons.ts';
 import { confirmPanel, toast } from './overlay.ts';
-import { bindTap } from './pointer.ts';
+import { bindTap } from '../kit/taps.ts';
 import { unfinishedRow } from './resume-picker.ts';
 
 /** A belt's colour word, which is what it is called where there is no room for "belt". */
@@ -181,7 +181,7 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
               'Put it back',
               back,
             ),
-          onHold: back,
+          onLong: back,
           doubleTap: false,
         });
       }

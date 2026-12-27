@@ -40,8 +40,10 @@ import { clear, el, formatTime, many } from '../kit/dom.ts';
 import { clearerEnd, placeOverBoard, roomBeside } from './hint-place.ts';
 import type { Box } from '../kit/keep-clear.ts';
 import { digitOf } from './keys.ts';
-import { DOUBLE_MS, bindPan, bindTap } from './pointer.ts';
-import { closeTopOverlay, confirmPanel, openOverlay, TAP_GUARD_MS, toast } from './overlay.ts';
+import { closeTopOverlay } from '../kit/panels.ts';
+import { bindTap, dropPresses } from '../kit/taps.ts';
+import { SLID_PX, bindPan, holdLight } from './touch.ts';
+import { confirmPanel, openOverlay, toast } from './overlay.ts';
 import { themeToggle } from './theme-toggle.ts';
 import { opensZoomed } from './zoom-fit.ts';
 
@@ -51,6 +53,23 @@ import { opensZoomed } from './zoom-fit.ts';
  * finished the puzzle by the time there is a button under it to land on.
  */
 const WIN_PANEL_DELAY_MS = 480;
+
+/**
+ * Two presses of the same digit this close together are one gesture, on the
+ * keypad or on the keyboard. The kit counts a double tap by the same window,
+ * so the two cannot drift apart.
+ */
+const DOUBLE_MS = 400;
+
+/**
+ * How far back the taps a double tap has already delivered may lie. Longer
+ * than the window itself, since the first of the pair is already that old by
+ * the time the gesture is known, and longer again than the kit's 900 ms for a
+ * pair the browser alone calls a double click: whichever way the gesture was
+ * counted, its own two taps have to be found and taken back, or it would do
+ * nothing at all.
+ */
+const DOUBLE_BACK_MS = 1000;
 
 /**
  * Which boards the player has zoomed in or out of by hand, for as long as the
@@ -98,7 +117,18 @@ export class PlayScreen {
    */
   private combosSide: StripSide = 'bottom';
   private dragFrom: number | null = null;
+  /**
+   * Where a finger landed on the strip.
+   *
+   * The combinations lie on a board that is dragged, and the strip floats over
+   * it, so a finger that moves here is panning the board and means neither a
+   * tap nor a hold. The chips are the kit's taps now, and this is how the press
+   * is given up: without it a finger that slid half an inch and lifted still
+   * pencilled in the chip it had landed on.
+   */
+  private pressFrom: { x: number; y: number } | null = null;
   private readonly onCombosDown = (e: PointerEvent): void => {
+    this.pressFrom = { x: e.clientX, y: e.clientY };
     const on = e.target as HTMLElement | null;
     if (!on?.closest('.combos-clue')) return;
     const overlays = this.node.querySelector<HTMLElement>('.board-overlays');
@@ -116,6 +146,11 @@ export class PlayScreen {
     }
   };
   private readonly onCombosMove = (e: PointerEvent): void => {
+    // On the strip: more than 10 px from where it landed, and the press is given up.
+    if (this.pressFrom !== null && Math.hypot(e.clientX - this.pressFrom.x, e.clientY - this.pressFrom.y) > SLID_PX) {
+      this.pressFrom = null;
+      dropPresses();
+    }
     if (this.dragFrom === null) return;
     // A little slop first, so resting a finger on a badge is not a drag.
     if (Math.abs(e.clientY - this.dragFrom) < 8) return;
@@ -136,9 +171,12 @@ export class PlayScreen {
   };
   private readonly onCombosUp = (): void => {
     this.dragFrom = null;
+    this.pressFrom = null;
   };
   /** The last digit typed on a keyboard, to tell a double press from two presses. */
   private lastDigitKey: { digit: number; cell: number; at: number } | null = null;
+  /** The last few taps on the keypad, to take a double tap's own two back. */
+  private recentTaps: { digit: number; cell: number; at: number }[] = [];
   /**
    * The layouts that put the controls beside the board, matching the
    * stylesheet's two queries: a wide screen, or a phone on its side. In both,
@@ -574,20 +612,37 @@ export class PlayScreen {
    * room than a digit. The four colours still say which group a key is in.
    */
   private controls(): HTMLElement {
+    /*
+     * The nine digits are one control and not nine, as in killer-sudoku. Bound
+     * one by one, a thumb left resting on a digit was a press of its own: it
+     * sat there until the hold went off and forced that digit into whatever
+     * cell the other hand had reached by then.
+     */
     const pad = el('div', { class: 'keypad' });
     for (let digit = 1; digit <= 9; digit++) {
-      const key = el('button', { class: 'key digit', type: 'button', text: String(digit) });
-      /*
-       * Tap toggles the digit in the cell's set; hold — or double-tap —
-       * forces it in as the answer and tidies the marks in both runs. There
-       * is no mode to be in and so no mode to be caught out by.
-       */
-      bindTap(key, {
-        onTap: () => this.tap(digit),
-        onHold: () => this.force(digit),
-      });
-      pad.append(key);
+      pad.append(
+        el('button', { class: 'key digit', type: 'button', 'data-digit': String(digit), text: String(digit) }),
+      );
     }
+    const digitKey = (node: Element): HTMLElement | null => node.closest<HTMLElement>('[data-digit]');
+    const padLight = holdLight(pad, digitKey);
+    /*
+     * Tap toggles the digit in the cell's set; hold — or double-tap — forces
+     * it in as the answer and tidies the marks in both runs. There is no mode
+     * to be in and so no mode to be caught out by.
+     */
+    bindTap(
+      pad,
+      {
+        onTap: (digit) => this.tap(digit),
+        onLong: (digit) => {
+          padLight();
+          this.force(digit);
+        },
+        onDouble: (digit) => this.doubleDigit(digit),
+      },
+      (node) => Number(digitKey(node)?.dataset.digit ?? -1),
+    );
 
     /*
      * A drawn tool still says what it is — to a screen reader through its
@@ -637,8 +692,12 @@ export class PlayScreen {
         return;
       }
       const name = button.getAttribute('aria-label') ?? 'this key';
+      const light = holdLight(button);
       bindTap(button, {
-        onHold: play,
+        onLong: () => {
+          light();
+          play();
+        },
         // Undo and Redo are greyed out with nothing to take back, and a nudge
         // to hold a key that could do nothing anyway would only be noise.
         onTap: () => {
@@ -816,8 +875,45 @@ export class PlayScreen {
     if (this.paused) return;
     const cell = this.target();
     if (cell < 0) return;
+    this.recentTaps.push({ digit, cell, at: performance.now() });
+    // Only the last pair can be a double tap, and a puzzle runs to hundreds of taps.
+    if (this.recentTaps.length > 4) this.recentTaps.shift();
     this.game.tapDigit(cell, digit, this.app.settings.allowSingleMark);
     this.afterEdit();
+  }
+
+  /**
+   * Tapped twice: the digit is the answer.
+   *
+   * Both taps have already gone into the cell — the kit delivers a double tap
+   * after the two taps it is made of — so they come out again before the digit
+   * is forced in. Otherwise the toggling would fight the force, and the gesture
+   * would stand in Undo as three moves rather than the one it was.
+   */
+  private doubleDigit(digit: number): void {
+    if (this.paused) return;
+    const cell = this.target();
+    if (cell < 0) return;
+    const now = performance.now();
+    let back = 0;
+    // Two, and never a third: the same digit tapped on and off a moment before
+    // that is the player's own doing and stands.
+    for (let at = this.recentTaps.length - 1; at >= 0 && back < 2; at--) {
+      const tap = this.recentTaps[at];
+      if (tap.digit !== digit || tap.cell !== cell || now - tap.at > DOUBLE_BACK_MS) break;
+      back++;
+    }
+    /*
+     * Both of them have to have gone into this cell. The same digit written
+     * into two cells one after the other is two taps on one key, which is a
+     * double tap as far as the key can tell — but it is plainly not one
+     * gesture, and forcing the second would strike marks off two whole runs on
+     * the strength of a misreading. Leave it the tap it was.
+     */
+    if (back < 2) return;
+    for (let i = 0; i < back; i++) this.game.undo();
+    this.recentTaps.length = 0;
+    this.force(digit);
   }
 
   /** Hold, double-tap or Shift+digit: this is the answer, and say so. */
@@ -1368,7 +1464,8 @@ export class PlayScreen {
          * gesture closes it; the second back leaves.
          */
         shadeClass: 'undimmed',
-        guardMs: TAP_GUARD_MS,
+        // Nobody asked for it, so a tap beside it does not take it away unread.
+        readFirst: true,
         // However it went, the reading is over and the sky can be put away.
         onClosed: () => {
           this.stopFireworks?.();
@@ -1387,7 +1484,7 @@ export class PlayScreen {
 
     // The show stands on the Solved panel: the dojo on its top edge, the
     // fireworks above it.
-    if (celebrate) this.stopFireworks = fireworks({ above: shown.querySelector('.panel') });
+    if (celebrate) this.stopFireworks = fireworks({ above: shown });
   }
 
   private openGameMenu(): void {

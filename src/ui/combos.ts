@@ -4,7 +4,8 @@ import type { Reach } from '../core/combos.ts';
 import type { Run } from '../core/types.ts';
 import type { Game } from '../game/state.ts';
 import { clear, el } from '../kit/dom.ts';
-import { bindTap } from './pointer.ts';
+import { bindTap } from '../kit/taps.ts';
+import { holdLight } from './touch.ts';
 
 /**
  * The combination bar: what can still go in the cell you are on.
@@ -246,9 +247,11 @@ export class CombosBar {
        * `this.struck` is what a later repaint reads, so the mark survives one
        * even though nothing is rebuilt here.
        */
+      const light = holdLight(chip);
       bindTap(chip, {
         onTap: () => this.onPencil(run, mask),
-        onHold: () => {
+        onLong: () => {
+          light();
           // Read again rather than closing over the set: a digit written into
           // the run while the finger was down means these marks are a fresh
           // page, and the one being held belongs on that page, not the old one.

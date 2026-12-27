@@ -380,7 +380,17 @@ export class PlayScreen {
       this.win();
       return;
     }
-    this.select(this.firstEmpty());
+    const empty = this.firstEmpty();
+    /*
+     * Going to the first empty cell is what paints the board on the way in, and
+     * a grid that is full but not right has none to go to. Everything written
+     * into it then sat in the game with none of it on the screen: a player who
+     * filled the last cell with the wrong digit and came back to the puzzle
+     * later found an empty grid with their clock running on it, and a tap on
+     * any cell brought the lot back.
+     */
+    if (empty < 0) this.board.paint();
+    else this.select(empty);
     this.game.start();
   }
 

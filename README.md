@@ -987,7 +987,7 @@ the last 24 kept — which after a restored backup was every game in it.
 
 Levels come out in tens to hundreds of milliseconds. `node tools/matrix.ts`
 prints which size-and-level pairs are reachable, `node tools/density.ts` the
-black ratio each board wants, `node tools/effort.ts` the spread the level bands
+black ratio each board wants, `node tools/bands.ts` the spread the level bands
 are cut from, `node tools/marks.ts` how much of the answer the Marks key gives
 away, `node tools/pool.ts` what generating past the current pool costs,
 `node tools/snapshot.ts` a fingerprint of what the generator produces — so a

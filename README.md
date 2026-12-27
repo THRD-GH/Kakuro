@@ -86,6 +86,32 @@ though, which made a guarded button look broken: it brings up a toast saying
 to hold the button. When Check or Hint is guarded, `C` or `H`
 without `Shift` says what it needs in the same way.
 
+What a press means — a tap, a double tap, a hold — is the kit's `taps.ts`, and
+the nine digits are one control there rather than nine. Bound one by one, a
+thumb left resting on a digit was a press of its own: it sat there until the
+hold went off, and forced that digit into whatever cell the other hand had
+reached by then. A digit now counts even if the finger slid a little before it
+lifted, as in the other three games, while a key held and then moved off still
+does nothing. A double tap, or a digit pressed twice on the keyboard, takes its
+own two taps back before forcing the answer in, so that the gesture stands in
+Undo as the one move it was — the kit delivers both taps and then the double,
+where this game used to swallow the second. The light under a key that is being
+held is this game's own, in `src/ui/touch.ts` with the mouse drag that pans a
+zoomed board, since no other game has either.
+
+**Back goes back one thing at a time.** A panel open in a puzzle closes first,
+then the puzzle hands over to the main page, and only from the main page does
+Back leave the game; Stats opened in a puzzle leads back to the puzzle, then to
+the main page, then out. The kit's `back.ts` gives every page and every open
+panel an entry of its own in the browser's history, which is what makes that
+work installed as a PWA, where the phone's gesture is the only back there is.
+One entry shared between them had to be pushed again after each Back, and a
+browser passes over an entry added with no touch behind it, so the second Back
+in a row used to leave the game from the middle of a puzzle. For the same reason
+a swipe back over an open panel went a step too far, the finger having closed
+the panel before the phone took it for a swipe. Nothing is added to the history
+before the player has touched the page at all.
+
 A rule-out lives only as long as the run it was made about. It says *not these
 digits, in these cells, given what is already written* — so the marks are kept
 against the digits in the run and dropped the moment one of them changes.
@@ -101,8 +127,11 @@ first, and the difference cost a player the one combination left in a run: a
 touch pointer belongs to the element it came down on until it is lifted, so a
 finger that landed on a chip and then dragged the board never left the chip,
 the hold ran out, and the chip was crossed out with nothing on screen moving
-to say so. `bindTap` drops the hold and the tap together once the finger has
-drifted, and a hold now tints the chip while it is counting, as the keys do.
+to say so. For that same reason the strip gives up a press that has moved more
+than ten pixels from where it landed: the chips lie over a board that is
+dragged, which is most of what a finger does on a 20x20, so a finger that
+travels there means neither a tap nor a hold, and a tap alone cannot tell the
+difference. A hold tints the chip while it is counting, as the keys do.
 
 The block is two three-by-threes: the nine digits, and the nine tools beside
 them drawn rather than named. Along the top, a table for the combinations, a
@@ -974,7 +1003,10 @@ profiles a single grid.
 - `npm test` — fast checks of the ladder, pack encoding, and shared links
 - `npm run icons` — redraw `public/icons/`
 - `node ../dandoku-kit/tests/play.ts dist` — after a build, what all four games
-  promise about a puzzle left, solved or opened twice, in a real browser
+  promise about a puzzle left, solved or opened twice, opened without its colours
+  and left by Back, in a real browser
+- `node ../dandoku-kit/tests/compare.ts <old dist> dist` — every button of a
+  build against the one before it, with a finger and with a mouse
 
 On GitHub, `.github/workflows/test.yml` calls the kit's own workflow, which
 builds the game as dandoku.com does, runs `npm test` and then plays it at
@@ -989,13 +1021,14 @@ builds the game as dandoku.com does, runs `npm test` and then plays it at
   measurement scripts the level bands were set from
 - `src/kit/` and `tools/kit/` — what the DanDoku games share, taken from
   [dandoku-kit](https://github.com/THRD-GH/dandoku-kit) at the version in
-  `kit.lock.json`: the page and its safety net, making puzzles in a worker, what
-  is stored and its backups, the days behind the streak, keeping a panel clear
-  of the cells it speaks of, the page helpers, the new-version notice, the
-  screen lock, the backgrounds and the fireworks for the browser, the service
-  worker, the page's head and the build stamp for the build. Changed there and
-  taken again, never edited here; every build checks these files against the
-  lock and stops if one has moved
+  `kit.lock.json`: the page and its safety net, what a finger does, panels and
+  short messages, the Back button, making puzzles in a worker, what is stored
+  and its backups, the days behind the streak, keeping a panel clear of the
+  cells it speaks of, the page helpers, the new-version notice, the screen
+  lock, the backgrounds and the fireworks for the browser, the service worker,
+  the page's head and the build stamp for the build. Changed there and taken
+  again, never edited here; every build checks these files against the lock and
+  stops if one has moved
 
 A save is filed under its printed id, and that id has been through three
 formats: `level-Nnumber`, then with the board size in front of it, then with

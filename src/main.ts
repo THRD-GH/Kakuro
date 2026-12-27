@@ -41,7 +41,8 @@ import type { AppContext, FinishedBoard } from './ui/app-context.ts';
 import { clear, el, many } from './kit/dom.ts';
 import { openHelp } from './ui/help.ts';
 import { buildMenu } from './ui/menu.ts';
-import { closeTopOverlay, onOverlayClose, onOverlayOpen, overlaysOpen } from './kit/panels.ts';
+import { backWith } from './kit/back.ts';
+import { overlaysOpen } from './kit/panels.ts';
 import { screenChanged } from './kit/taps.ts';
 import { closeAllOverlays, confirmPanel, toast } from './ui/overlay.ts';
 import { PlayScreen } from './ui/play.ts';
@@ -112,7 +113,6 @@ class App implements AppContext {
     this.applyTheme();
     this.applyKeypadSide();
     this.applyBackground();
-    this.guardBackButton();
 
     /*
      * The page can go without warning — a phone reclaiming a backgrounded app,
@@ -254,7 +254,7 @@ class App implements AppContext {
     clear(this.root);
     this.root.append(buildMenu(this));
     this.menuMark = pageMark();
-    this.syncGuard();
+    this.settleBack();
     this.applyWakeLock();
     if (came) screenChanged();
   }
@@ -277,7 +277,7 @@ class App implements AppContext {
     this.statsReturn = from;
     clear(this.root);
     this.root.append(buildStats(this, level));
-    this.syncGuard();
+    this.settleBack();
     this.applyWakeLock();
     screenChanged();
   }
@@ -334,7 +334,7 @@ class App implements AppContext {
     this.play = screen;
     this.root.append(screen.node);
     screen.attached();
-    this.syncGuard();
+    this.settleBack();
     this.applyWakeLock();
     screenChanged();
   }
@@ -389,7 +389,7 @@ class App implements AppContext {
     this.root.append(
       el('div', { class: 'loading' }, el('div', { class: 'spinner', 'aria-hidden': 'true' }), line, cancel),
     );
-    this.syncGuard();
+    this.settleBack();
     // The waiting page has a Cancel of its own where the finger just was.
     screenChanged();
 
@@ -459,7 +459,7 @@ class App implements AppContext {
     clear(this.root);
     this.root.append(screen.node);
     screen.attached();
-    this.syncGuard();
+    this.settleBack();
     this.applyWakeLock();
     screenChanged();
 
@@ -632,99 +632,34 @@ class App implements AppContext {
   /**
    * Installed as a PWA there is no browser chrome, so the phone's back gesture
    * is the only back there is — and by default it leaves the app entirely,
-   * mid-puzzle. One history entry is kept while anything other than the bare
-   * menu is on screen, and going back spends it: the top panel closes, or the
-   * menu comes back. Only from the bare menu does back leave.
+   * mid-puzzle. The kit gives every page and every open panel an entry of its
+   * own in the browser's history, so Back closes the panel on top, then leaves
+   * the puzzle, and only from the main page does it leave the game.
+   *
+   * It adds nothing before the player has touched the page, because browsers
+   * pass over an entry added without a touch: the second Back in a row used to
+   * leave the game from the middle of a puzzle for exactly that reason.
    */
-  private guarded = false;
-  /**
-   * A back() this app asked for itself, to spend the entry it was holding. The
-   * popstate it causes is not somebody pressing back, and must not be read as
-   * one.
-   */
-  private spending = false;
+  private onMenu = true;
   /**
    * Nothing is added to the history of an address that is handing its player
-   * on: opening a puzzle arms the guard, a shared link to the old address
-   * opens one on its way up, and that entry would be the one the redirect
-   * replaced, leaving the old address itself behind Back.
+   * on: a shared link to the old address opens a puzzle on its way up, and
+   * that entry would be the one the redirect replaced, leaving the old address
+   * itself behind Back to send them forward again.
    */
   private leaving = false;
-  private onMenu = true;
 
-  private guardBackButton(): void {
-    onOverlayOpen(() => this.arm());
-    onOverlayClose(() => this.syncGuard());
-    window.addEventListener('popstate', () => {
-      // Our own doing, and already acted on before it was asked for.
-      if (this.spending) {
-        this.spending = false;
-        return;
-      }
-      if (closeTopOverlay()) {
-        // The panel took the press. Whether what is underneath wants another
-        // entry is for the close hook, which has just queued the question.
-        this.guarded = false;
-        return;
-      }
-      // Not an entry we were holding, so there is nothing of ours to spend.
-      if (!this.guarded) return;
-      this.guarded = false;
-      // Back out of Stats goes wherever its own Back goes.
-      if (this.statsReturn !== null) this.leaveStats();
-      else if (!this.onMenu) this.goMenu();
-    });
-  }
-
-  private arm(): void {
-    if (this.guarded || this.leaving) return;
-    // A fresh entry, so the next popstate belongs to whoever presses back: a
-    // back() of ours that the browser quietly refused must not leave the flag
-    // standing, to swallow the next real press.
-    this.spending = false;
-    window.history.pushState({ kakuro: true }, '');
-    this.guarded = true;
-  }
+  /** How many pages the player is away from the main page: a puzzle, and Stats over it. */
+  private settleBack = backWith({
+    pages: () => (this.leaving || this.onMenu ? 0 : this.statsReturn === null ? 1 : 2),
+    // Back out of Stats goes wherever its own way out goes.
+    leave: () => (this.statsReturn === null ? this.goMenu() : this.leaveStats()),
+  });
 
   /** Held while this address hands its player on, and put back if they stay. */
   holdBackGuard(hold: boolean): void {
     this.leaving = hold;
-    if (!hold) this.syncGuard();
-  }
-
-  /**
-   * Match the entry we hold to the screen, once the dust has settled.
-   *
-   * Deferred by a microtask, as killer-sudoku learned to, because closing a
-   * panel is so often the first half of going somewhere. Picking a game from
-   * the unfinished list closes the list and opens the puzzle in the same
-   * breath. Judged at the moment of the close, the bare menu wanted no entry,
-   * so this asked the browser to go back — and then the puzzle wanted one and
-   * pushed another. A back() only lands on a later turn of the loop, so it
-   * landed after the push and took the entry away, while the app still
-   * believed it held one. The next press of ← spent an entry that was not
-   * there: history.back() from the bottom of the app's own history, which is
-   * the browser's back — out of the game and off the site.
-   *
-   * Judged once, after both halves, the list's entry simply carries over to
-   * the puzzle and nothing moves. Coalesced, because a single tap can ask
-   * several times — the close hook, and then the screen it opens.
-   */
-  private syncQueued = false;
-
-  private syncGuard(): void {
-    if (this.syncQueued) return;
-    this.syncQueued = true;
-    queueMicrotask(() => {
-      this.syncQueued = false;
-      const wanted = overlaysOpen() > 0 || !this.onMenu;
-      if (wanted) this.arm();
-      else if (this.guarded) {
-        this.guarded = false;
-        this.spending = true;
-        window.history.back();
-      }
-    });
+    if (!hold) this.settleBack();
   }
 }
 

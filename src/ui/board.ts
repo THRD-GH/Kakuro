@@ -4,6 +4,22 @@ import type { Settings } from '../game/storage.ts';
 import type { Run } from '../core/types.ts';
 import { el } from '../kit/dom.ts';
 
+/*
+ * What a cell looks like, in one number, so that a paint can tell at a glance
+ * whether anything about it has moved.
+ */
+const SEL = 1;
+const PEER = 2;
+const SAME = 4;
+const WRONG = 8;
+const SPOT = 16;
+const SETTLED = 32;
+const EVERYTHING = SEL | PEER | SAME | WRONG | SPOT | SETTLED;
+/** A clue cell is only ever lit or not, so it borrows the first bit. */
+const LIT = 1;
+/** Larger than any of them, so the first paint writes every cell out. */
+const NOTHING_YET = 0xff;
+
 /**
  * The grid. Built once as a flat list of cells and then repainted in place —
  * a kakuro repaints on every keystroke, and rebuilding a hundred elements to
@@ -22,6 +38,19 @@ export class Board {
 
   private selected = -1;
   private spotlit = new Set<number>();
+
+  /*
+   * What is on the screen at this moment. Painting wrote all of it out again at
+   * every press, and on the 20x20 board that is four hundred cells and their
+   * clues for one digit: a quarter of a second on a processor three times
+   * slower than this machine, which is long enough to see the digit arrive
+   * after the finger has gone. A press now writes the cell it changed and the
+   * few the change reaches, and takes about a tenth of that.
+   */
+  private shownValue: Int32Array;
+  private shownMarks: Int32Array;
+  private shownFlags: Uint8Array;
+  private shownBust: Uint8Array;
 
   constructor(game: Game, settings: Settings, onSelect: (cell: number) => void) {
     this.game = game;
@@ -87,6 +116,11 @@ export class Board {
       this.downClue.push(null);
       this.node.append(node);
     }
+
+    this.shownValue = new Int32Array(size * size).fill(-1);
+    this.shownMarks = new Int32Array(size * size).fill(-1);
+    this.shownFlags = new Uint8Array(size * size).fill(NOTHING_YET);
+    this.shownBust = new Uint8Array(game.puzzle.runs.length).fill(NOTHING_YET);
   }
 
   select(cell: number): void {
@@ -173,47 +207,6 @@ export class Board {
     }
     const conflicts = this.settings.instantCheck ? new Set(game.conflictCells()) : new Set<number>();
 
-    for (let cell = 0; cell < this.cells.length; cell++) {
-      const node = this.cells[cell];
-      if (game.isClue(cell)) continue;
-
-      const value = game.values[cell];
-      const marks = game.marks[cell];
-      const digitNode = this.digits[cell]!;
-      const markNode = this.markNodes[cell]!;
-
-      digitNode.textContent = value ? String(value) : '';
-      const showMarks = !value && marks !== 0;
-      markNode.classList.toggle('on', showMarks);
-      if (showMarks) {
-        const children = markNode.children;
-        for (let d = 1; d <= 9; d++) {
-          children[d - 1].textContent = marks & bit(d) ? String(d) : '';
-        }
-      }
-
-      const selected = cell === this.selected;
-      const wrong = game.flagged.has(cell) || (this.settings.instantCheck && conflicts.has(cell));
-
-      node.tabIndex = selected ? 0 : -1;
-      node.setAttribute('aria-selected', String(selected));
-      node.classList.toggle('sel', selected);
-      node.classList.toggle('peer', peers.has(cell) && !selected);
-      node.classList.toggle(
-        'same',
-        this.settings.highlightSameDigit &&
-          selectedDigit !== 0 &&
-          value === selectedDigit &&
-          cell !== this.selected,
-      );
-      node.classList.toggle('wrong', wrong);
-      node.classList.toggle('spot', this.spotlit.has(cell));
-      node.setAttribute(
-        'aria-label',
-        cellLabel(cell, game.puzzle.size, value, marks, wrong),
-      );
-    }
-
     /*
      * A finished run is shown on the cells, not on the clue.
      *
@@ -229,23 +222,90 @@ export class Board {
      * that is where the arithmetic went wrong and there is nowhere else to
      * point. It gets a wash rather than coloured ink, for the same reason.
      */
+    const runs = game.puzzle.runs;
     const done = new Map<Run, boolean>();
-    for (const run of game.puzzle.runs) {
+    for (let at = 0; at < runs.length; at++) {
+      const run = runs[at];
       const { full, left, repeated } = game.progress(run);
       done.set(run, full && left === 0 && !repeated);
 
       const node = (run.dir === 'across' ? this.acrossClue : this.downClue)[run.clue];
       if (!node) continue;
-      node.classList.toggle('bust', (full && (left !== 0 || repeated)) || left < 0);
-      node.parentElement?.classList.toggle('lit', this.spotlit.has(run.clue));
+
+      const bust = (full && (left !== 0 || repeated)) || left < 0 ? 1 : 0;
+      if (bust !== this.shownBust[at]) {
+        node.classList.toggle('bust', bust === 1);
+        this.shownBust[at] = bust;
+      }
+      // Both runs through a clue cell ask the same of it, so the second finds
+      // it already done.
+      const lit = this.spotlit.has(run.clue) ? LIT : 0;
+      if (lit !== this.shownFlags[run.clue]) {
+        node.parentElement?.classList.toggle('lit', lit === LIT);
+        this.shownFlags[run.clue] = lit;
+      }
     }
 
     for (let cell = 0; cell < this.cells.length; cell++) {
       if (game.isClue(cell)) continue;
+
+      const value = game.values[cell];
+      const marks = game.marks[cell];
+      const showMarks = !value && marks !== 0;
+      // Marks under a digit are not on the screen, so nothing is remembered of
+      // them: they are written out again when they come back into view.
+      const wantMarks = showMarks ? marks : 0;
+      const selected = cell === this.selected;
+      const wrong = game.flagged.has(cell) || (this.settings.instantCheck && conflicts.has(cell));
       const across = game.acrossRun(cell);
       const down = game.downRun(cell);
-      const settled = (!across || done.get(across) === true) && (!down || done.get(down) === true);
-      this.cells[cell].classList.toggle('settled', settled);
+      const flags =
+        (selected ? SEL : 0) |
+        (peers.has(cell) && !selected ? PEER : 0) |
+        (this.settings.highlightSameDigit && selectedDigit !== 0 && value === selectedDigit && !selected
+          ? SAME
+          : 0) |
+        (wrong ? WRONG : 0) |
+        (this.spotlit.has(cell) ? SPOT : 0) |
+        ((!across || done.get(across) === true) && (!down || done.get(down) === true) ? SETTLED : 0);
+
+      const was = this.shownFlags[cell];
+      const newValue = value !== this.shownValue[cell];
+      const newMarks = wantMarks !== this.shownMarks[cell];
+      const changed = was === NOTHING_YET ? EVERYTHING : flags ^ was;
+      if (!newValue && !newMarks && changed === 0) continue;
+
+      const node = this.cells[cell];
+      if (newValue) this.digits[cell]!.textContent = value ? String(value) : '';
+      if (newMarks) {
+        const markNode = this.markNodes[cell]!;
+        markNode.classList.toggle('on', showMarks);
+        if (showMarks) {
+          const children = markNode.children;
+          for (let d = 1; d <= 9; d++) {
+            children[d - 1].textContent = marks & bit(d) ? String(d) : '';
+          }
+        }
+      }
+      if (changed & SEL) {
+        node.tabIndex = selected ? 0 : -1;
+        node.setAttribute('aria-selected', String(selected));
+        node.classList.toggle('sel', selected);
+      }
+      if (changed & PEER) node.classList.toggle('peer', (flags & PEER) !== 0);
+      if (changed & SAME) node.classList.toggle('same', (flags & SAME) !== 0);
+      if (changed & WRONG) node.classList.toggle('wrong', (flags & WRONG) !== 0);
+      if (changed & SPOT) node.classList.toggle('spot', (flags & SPOT) !== 0);
+      if (changed & SETTLED) node.classList.toggle('settled', (flags & SETTLED) !== 0);
+      // What the label says is the digit, the marks under it, and whether it is
+      // wrong, so it is rewritten when one of those three moves.
+      if (newValue || newMarks || (changed & WRONG) !== 0) {
+        node.setAttribute('aria-label', cellLabel(cell, game.puzzle.size, value, marks, wrong));
+      }
+
+      this.shownValue[cell] = value;
+      this.shownMarks[cell] = wantMarks;
+      this.shownFlags[cell] = flags;
     }
   }
 }

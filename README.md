@@ -37,7 +37,10 @@ Settings carries **This app**: the build you are running, and a button that
 asks the server now. A new one found there restarts the app once the new
 worker is driving it, since reloading any earlier would only serve the old
 cache again. The unfinished game is written out by the `pagehide` handler on
-the way through.
+the way through. What that button does is the kit's since v7, shared by the
+four games — Kakuro had the only one, and its own restarted as soon as the new
+worker was driving, which on a quick answer took the words off the screen
+before they could be read. The kit's leaves them up for a moment first.
 
 `npm run build` regenerates `dist/sw.js` from the actual build output, so the
 precache list always matches the hashed filenames. `npm run icons` redraws the
@@ -738,7 +741,8 @@ table is. So the page sinks to `#0b1420` and the cells lift to `#1a2634`,
 softens from `#f4efe5` to `#e8e4da` — 14.6:1 on the page where it was 15:1,
 past anything a guideline asks either way, and far less glare off a phone held
 in a dark room — and the red that says a digit is wrong lifts with the cells to
-4.85:1, clearing for the first time the 4.5:1 asked of small text. The page is
+4.85:1 on a cell with nothing over it, clearing for the first time the 4.5:1
+asked of small text. The page is
 no longer one flat slab: it is lit from the top, a shade above the flat navy at
 the crown and sinking below it at the foot, and its lightest point is still
 1.13:1 under a panel, so every step above holds at every height. A background
@@ -747,6 +751,55 @@ the drawn patterns are day colours and a cream Washi behind a dark board is
 otherwise the brightest thing on the screen. killer-sudoku and Sudoku Variants
 still carry the older values, so this is the one place the three differ in the
 dark.
+
+**Read on every ground.** A sweep of the three themes put every ink the board
+writes on every ground a cell can have under it — plain, in the picked run,
+holding the same digit, finished, and each of those under the gold of a hint or
+of the cursor — and thirty-eight of the combinations were under the 4.5:1 that
+small text asks for. The gold is why. It is a wash over the whole cell, so
+everything written there is read on gold rather than on the cell, and it pulls
+the ground into the middle of the range, where neither a dark ink nor a light
+one has far to go. Each theme gives way where it has the least room. By day the
+ink goes darker: pencil marks take one grey dark enough for the worst ground
+they meet rather than two, so they do not change as the cursor moves over them,
+and a wrong digit takes a deeper red than the panels use. By night no grey can
+be read on that gold at all, so marks under it take the ink of a digit and are
+told apart by their size and their corners, as they always were; a wrong digit
+is already as light as a red can be, and thinning the gold over it until that
+red could be read left a wash nobody could see — 1.35:1 against a plain cell,
+where a cell of the picked run stands at 1.37:1, so a hint would have been
+pointing at nothing. On those cells the gold is a frame as well, and the red
+stays a red. In high contrast the wash goes altogether: 45% gold on black
+sits in the middle of the range, where it left marks at 3.2:1 and a wrong digit
+at 1.7:1, so there a hint and the cursor are a 3px frame of the same yellow and
+every ground is left as it is. A wrong digit in that theme is given the plain
+black cell back, which is 5.4:1 wherever it falls, and a finished cell shows
+the gold at last — the green edge it carries and the wash were drawn as the
+same shadow, and the finished cell's came last, so it hid the gold completely.
+The clue squares keep the wash: white with black numbers reads on gold as well
+as it reads on white, and a run that does not add up washes its clue red, which
+a frame would leave half hidden.
+
+**A tint mixed into a colour is still a tint.** The wash on a run, and on the
+cells holding the same digit, is mixed into the cell colour — and mixing an
+opaque colour half and half with a see-through one gives a cell that is itself
+half see-through, with the rules behind it showing through. By day and by night
+that is what those two washes have always looked like, and their tints were
+chosen against it. On black with white rules behind it, it is not: a cell in the
+picked run came out mid grey, and a white digit on it 3.9:1 — the commonest
+state on the board, in the theme that exists to be read. Both washes are
+written out for that theme instead, as far from black as a white digit and a
+light grey mark can still be read on.
+
+**The small print** of the menu was faint for one reason and faint twice over in
+one place. The grey the quiet lines share came to 4.3:1 on the stock the page is
+printed on, a little under what small text asks for, and the version at the foot
+of the menu was faded to 0.65 on top of that, which took it to 2.4:1 — not
+readable by anybody who would want to read it. The grey is now the darker one
+the DanDoku home page uses for the same lines, the fading is gone, and the belt
+and board size under a puzzle's name, the house blue at 4.1:1, take a little of
+the ink mixed into the blue. `--accent` itself is unchanged: everywhere else it
+is a line, a frame, or type large enough to need less.
 
 **A moon on both bars.** The theme is the one display setting likely to be
 wanted in the middle of a game, because the light in the room changes while a
@@ -1064,7 +1117,8 @@ nobody stays on.
   key is, panels and short messages, the Back button, making puzzles in a
   worker, what is stored
   and its backups, the days behind the streak, keeping a panel clear of the
-  cells it speaks of, the page helpers, the new-version notice, the screen
+  cells it speaks of, the page helpers, the new-version notice and the check
+  for one, the screen
   lock, the backgrounds and the fireworks for the browser, the service worker,
   the page's head and the build stamp for the build. Changed there and taken
   again, never edited here; every build checks these files against the lock and

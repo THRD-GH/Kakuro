@@ -52,12 +52,31 @@
   --block: #17273d;
   --block-ink: #f4efe5;
   --text: #17273d;
-  --dim: #66717c;
+  /*
+   * The small print of the page. The grey it had was 4.3:1 on the stock the
+   * page is printed on, which is under the 4.5:1 that small text wants, so it
+   * is the darker grey the DanDoku home page uses for the same lines.
+   */
+  --dim: #56616c;
   --accent: #3979a8;
   --accent-dim: #dbe8ee;
-  --mark: #66717c;
+  /*
+   * Pencil marks are a third the height of a digit, so they are small text and
+   * want 4.5:1 as well. The worst ground they meet is the gold of a hint over
+   * a cell in the picked run, and this is the quietest grey that still reads
+   * on it. One grey for every ground, so the marks do not change as the
+   * cursor moves over them.
+   */
+  --mark: #414c57;
   --met: #3f6b46;
   --error: #a8221c;
+  /*
+   * A wrong digit on the board. The gold of a hint or of the cursor is laid
+   * over the cell, and `--error` on that gold came to 3.8:1, so the board
+   * takes a deeper red of its own. Everything else that goes wrong is on a
+   * panel, where `--error` has the room it needs.
+   */
+  --wrong-ink: #8c1a15;
   --sel: rgba(190, 150, 60, 0.34);
   --peer: rgba(23, 39, 61, 0.05);
   --same: rgba(57, 121, 168, 0.12);
@@ -130,10 +149,15 @@
   --mark: #b0bbc7;
   --met: #7fbf8e;
   --error: #e86a5e;
+  /* Light, for cells that are all dark. Nothing lightens the ground under it:
+   * a wrong cell takes a frame rather than a wash. */
+  --wrong-ink: #f08c80;
   --sel: rgba(214, 178, 94, 0.26);
   --peer: rgba(255, 255, 255, 0.05);
   --same: rgba(143, 180, 214, 0.15);
   --spot: rgba(214, 178, 94, 0.3);
+  /* The same gold drawn as a frame rather than a wash: see the board. */
+  --spot-frame: #d6b25e;
   --shadow: #00000080;
   /* Inverted by night: cream with navy lettering. */
   --primary-bg: #e8e4da;
@@ -171,10 +195,14 @@
   --mark: #e6e6e6;
   --met: #009e73;
   --error: #d55e00;
+  /* A wrong cell goes black in this theme, so the red needs nothing added. */
+  --wrong-ink: var(--error);
   --sel: rgba(240, 228, 66, 0.4);
   --peer: rgba(255, 255, 255, 0.16);
   --same: rgba(86, 180, 233, 0.3);
   --spot: rgba(240, 228, 66, 0.45);
+  /* The gold of a hint drawn as a frame rather than a wash: see the board. */
+  --spot-frame: #f0e442;
   --shadow: rgba(0, 0, 0, 0.9);
 
   --k-face: #000000;
@@ -635,10 +663,14 @@ p {
   box-shadow: 0 0 0 var(--line);
 }
 
+/*
+ * Which version this is, at the foot of the menu. Quiet because of where it
+ * sits and what it says, not because it is faded: the fading took it to 2.4:1,
+ * which is not readable by anybody who wants to read it.
+ */
 .menu-foot {
   text-align: center;
   color: var(--dim);
-  opacity: 0.65;
   font-family: var(--font-mono);
   font-size: 0.66rem;
   font-variant-numeric: tabular-nums;
@@ -680,11 +712,17 @@ p {
   letter-spacing: 0.02em;
 }
 
+/*
+ * The belt and the board size under the puzzle's name. The house blue on the
+ * page is 4.1:1, which is short for text this size, so a little of the ink is
+ * mixed into it. `--accent` itself stays as it is: everywhere else it is a
+ * line, a frame or large type.
+ */
 .play-id span,
 .play-claim {
   font-size: 0.72rem;
   letter-spacing: 0.04em;
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 85%, var(--text));
 }
 
 .clock {
@@ -1010,6 +1048,22 @@ p {
   background: color-mix(in srgb, var(--cell), var(--same));
 }
 
+/*
+ * Mixing a colour with a see-through tint gives a tint again — the cell is
+ * left half see-through and the rules behind it show through. By day and by
+ * night that is what the washes have always looked like and the tints were
+ * chosen against it. On black with white rules behind it, it is not: the cell
+ * of a run came out mid grey, and a white digit on it 3.9:1. Both washes are
+ * written out here instead, as far from black as they can be read on.
+ */
+:root[data-theme='contrast'] .cell.answer.peer {
+  background: #4d4d4d;
+}
+
+:root[data-theme='contrast'] .cell.answer.same {
+  background: #1b3a4a;
+}
+
 .cell.spot,
 .cell.lit {
   box-shadow: inset 0 0 0 100px var(--spot);
@@ -1020,9 +1074,64 @@ p {
 }
 
 .cell.wrong .digit {
-  color: var(--error);
+  color: var(--wrong-ink);
   text-decoration: underline;
   text-underline-offset: 0.14em;
+}
+
+/*
+ * The gold of a hint and of the cursor is a wash laid over the whole cell, so
+ * everything written in that cell is read on gold rather than on the cell. A
+ * digit has the ink to spare; small marks and a wrong digit do not, and each
+ * theme gives way where it has the least room.
+ *
+ * By night the gold lightens the cell towards the middle of the range, which
+ * is the one ground no grey can be read on: marks there take the ink of a
+ * digit, told apart by their size and their corners as they always were.
+ */
+:root[data-theme='night'] .cell.spot .marks,
+:root[data-theme='night'] .cell.sel .marks {
+  color: var(--text);
+}
+
+/*
+ * A wrong digit by night is a light red already, and thinning the gold over it
+ * until that red could be read left a wash nobody could see: 1.35:1 against a
+ * plain cell, where a cell of the picked run stands at 1.37:1. A hint would
+ * have been pointing at nothing. So the gold on those cells is a frame
+ * instead, as it is throughout the high-contrast theme, and the red stays a
+ * red on the ground the cell had.
+ */
+:root[data-theme='night'] .cell.wrong.spot,
+:root[data-theme='night'] .cell.wrong.sel {
+  box-shadow: inset 0 0 0 3px var(--spot-frame);
+}
+
+/*
+ * High contrast has no room anywhere: a 45% gold on black lands in the middle
+ * of the range, where neither white nor black can be read, and it is laid over
+ * marks at 3.2:1 and a wrong digit at 1.7:1. So here the gold is a frame
+ * instead of a wash. Nothing under it changes, the cell says just as loudly
+ * that it is picked or lit, and a cell that is finished shows it too — the
+ * wash it had hid the gold completely, since both were drawn as the same
+ * shadow and the one for a finished cell came last.
+ *
+ * The clue squares keep the wash. They are white with black numbers in this
+ * theme, which reads on gold as well as it reads on white, and a run that does
+ * not add up washes its clue red, which a frame would leave half hidden.
+ */
+:root[data-theme='contrast'] .cell.answer.spot,
+:root[data-theme='contrast'] .cell.answer.sel {
+  box-shadow: inset 0 0 0 3px var(--spot-frame);
+}
+
+/*
+ * A wrong digit is the one thing this theme cannot find a ground for: orange
+ * on the tint of a run is 1.0:1. It is given the plain cell back, so it is
+ * always orange on black, which is 5.4:1 and the same wherever it falls.
+ */
+:root[data-theme='contrast'] .cell.answer.wrong {
+  background: var(--cell);
 }
 
 /* --------------------------------------------------------- combination table */
@@ -2353,6 +2462,19 @@ p {
   font-size: 1.1rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  /*
+   * As quiet as the board under it allows. The word stands over the board
+   * rather than over the page, and that board is blurred but still light
+   * cells and dark blocks: by day the grey of small print came to 2.2:1 where
+   * a letter crossed a block, so by day the word is written in the ink. The
+   * dark themes keep the grey, which holds on everything their boards are
+   * made of.
+   */
+  color: var(--text);
+}
+
+:root[data-theme='night'] .board-area.paused::after,
+:root[data-theme='contrast'] .board-area.paused::after {
   color: var(--dim);
 }
 

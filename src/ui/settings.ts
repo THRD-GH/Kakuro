@@ -1,7 +1,7 @@
 import type { KeypadSide, LandscapeSide, Settings, Theme } from '../game/storage.ts';
 import { POOL_SIZES, exportBackup, importBackup, saveSettings } from '../game/storage.ts';
 import { openBackup, saveFile } from '../kit/stored.ts';
-import { checkForUpdate, whenUpdateLands } from '../kit/updates.ts';
+import { askForUpdate } from '../kit/updates.ts';
 import type { AppContext } from './app-context.ts';
 import { BACKGROUNDS, customPhoto, forgetPhoto, keepPhoto } from './backgrounds.ts';
 import { buildStamp, clear, el, many } from '../kit/dom.ts';
@@ -418,7 +418,7 @@ export function openSettings(app: AppContext): void {
   );
 
   const update = el('button', { type: 'button', text: 'Check for updates' });
-  update.addEventListener('click', () => void askForUpdate(update));
+  update.addEventListener('click', () => void askForUpdate(update, toast));
   const updateRow = stacked(
     'This app',
     `${buildStamp()}. This asks the site now, and restarts the app if there is a new version.`,
@@ -451,33 +451,4 @@ export function openSettings(app: AppContext): void {
     title: 'Settings',
     actions: [{ label: 'Done', primary: true }],
   });
-}
-
-/**
- * The update command: ask, say what came of it, and get out of the way.
- *
- * A reload is the only way the running page can become the new version, so
- * `updating` ends in one — after the new worker has taken over, or it would
- * reload into the old cache and nothing would have happened. The game is
- * saved on the way out by the `pagehide` handler in main.ts, so a puzzle in
- * progress survives it.
- */
-async function askForUpdate(button: HTMLButtonElement): Promise<void> {
-  const label = button.textContent ?? 'Check for updates';
-  button.disabled = true;
-  button.textContent = 'Checking…';
-  const found = await checkForUpdate();
-  button.textContent = label;
-
-  if (found === 'updating') {
-    // It may be downloading or already in the cache with only the page behind;
-    // either way the player asked for the new one and is about to be on it.
-    toast('A new version is here. The app will restart.');
-    void whenUpdateLands(() => window.location.reload());
-    return;
-  }
-  button.disabled = false;
-  if (found === 'offline') toast('No answer from the server. Try again on a connection.');
-  else if (found === 'none') toast('Nothing installed here to update. A reload has the latest.');
-  else toast('This is the latest version.');
 }

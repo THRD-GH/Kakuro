@@ -69,6 +69,16 @@ Keyboard: arrows move, `1`–`9` toggle, `Shift`+digit or a quick double press f
 `Backspace` clears, `M` fills the marks, `Z` undoes and `Y` redoes. When Check or
 Hint is set to need a hold, the matching keys are `Shift+C` and `Shift+H`.
 
+Which digit a key is, and whether `Shift` is held with it, is the kit's
+`keys.ts`. The digit is read from where the key sits and not from the character
+it makes, since with `Shift` down that character is a sign and which sign
+depends on the country. Windows hides the `Shift` on the number pad: with Num
+Lock on it sends `Shift`+4 as the left arrow with `Shift` already let go, and
+the answer Help promises went in as a pencil mark instead. Nothing else on that
+key gives an arrow while Num Lock is on, so the kit reads it back. With Num Lock
+off the arrow is an arrow and the number pad moves the picked cell, as it does
+in the other games; until 28 December it typed digits here.
+
 Clear and Marks have no keyboard guard, whatever their buttons are set to. The
 guard is there because a 44px button is easy to catch with a thumb on the way
 to something else; a key press is neither easy to make by accident nor
@@ -111,6 +121,22 @@ in a row used to leave the game from the middle of a puzzle. For the same reason
 a swipe back over an open panel went a step too far, the finger having closed
 the panel before the phone took it for a swipe. Nothing is added to the history
 before the player has touched the page at all.
+
+**A press writes the cells it changed and no others.** The board is built once
+and painted in place, but it used to write every cell and every clue out again
+at each step: on the 20x20 board that is four hundred cells and their runs for
+one digit. On board 12 and a processor three times slower than this machine,
+that was measured at 0.23 s to show a digit and 0.13 s to undo one — long
+enough to watch the digit arrive after the finger has gone — and about 0.55 s
+on one five times slower. Each cell now remembers what it is showing — its
+digit, the marks under it, and whether it is picked, a peer, the same digit,
+wrong, lit by a hint or settled — and each run whether its clue is busted or
+lit, and a paint leaves alone everything that has not moved: 0.03 s and 0.06 s
+on the same slowed processor. On the 20x20 board here, moving the picked cell
+went from 94–144 ms to 1–2 ms. The arithmetic behind a paint still runs in full
+at every step; it is only the writing to the screen that is skipped, and what
+is left of the cost of a digit on that board — about 40 ms of it on this
+machine — is in neither.
 
 A rule-out lives only as long as the run it was made about. It says *not these
 digits, in these cells, given what is already written* — so the marks are kept
@@ -1010,7 +1036,10 @@ profiles a single grid.
 
 On GitHub, `.github/workflows/test.yml` calls the kit's own workflow, which
 builds the game as dandoku.com does, runs `npm test` and then plays it at
-390x844, 320x568 and 1366x650.
+390x844, 320x568 and 1366x650. `deploy.yml` publishes the copy at the old
+address and is started by hand only: that copy has done nothing but forward its
+visitors since 22 December, so building it at every push was work for a page
+nobody stays on.
 
 ## Layout
 
@@ -1021,8 +1050,9 @@ builds the game as dandoku.com does, runs `npm test` and then plays it at
   measurement scripts the level bands were set from
 - `src/kit/` and `tools/kit/` — what the DanDoku games share, taken from
   [dandoku-kit](https://github.com/THRD-GH/dandoku-kit) at the version in
-  `kit.lock.json`: the page and its safety net, what a finger does, panels and
-  short messages, the Back button, making puzzles in a worker, what is stored
+  `kit.lock.json`: the page and its safety net, what a finger does, which digit a
+  key is, panels and short messages, the Back button, making puzzles in a
+  worker, what is stored
   and its backups, the days behind the streak, keeping a panel clear of the
   cells it speaks of, the page helpers, the new-version notice, the screen
   lock, the backgrounds and the fireworks for the browser, the service worker,

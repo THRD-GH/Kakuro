@@ -1,4 +1,16 @@
 /*
+ * Windows' own contrast mode paints every element in its four colours. A kakuro
+ * is drawn almost entirely in background — the black squares, the lines between
+ * them, the picked cell, the wash on a run that has settled — so the board came
+ * out as small totals floating on one flat colour, with nothing to say where
+ * the grid was. The game has a high contrast theme of its own under Display in
+ * Settings, which keeps all of that, so the page keeps its colours instead.
+ */
+:root {
+  forced-color-adjust: none;
+}
+
+/*
  * One face throughout, and one the device already has, so nothing is
  * downloaded and the game works offline from the first run.
  */

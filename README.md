@@ -125,18 +125,28 @@ before the player has touched the page at all.
 **A press writes the cells it changed and no others.** The board is built once
 and painted in place, but it used to write every cell and every clue out again
 at each step: on the 20x20 board that is four hundred cells and their runs for
-one digit. On board 12 and a processor three times slower than this machine,
-that was measured at 0.23 s to show a digit and 0.13 s to undo one — long
-enough to watch the digit arrive after the finger has gone — and about 0.55 s
-on one five times slower. Each cell now remembers what it is showing — its
-digit, the marks under it, and whether it is picked, a peer, the same digit,
-wrong, lit by a hint or settled — and each run whether its clue is busted or
-lit, and a paint leaves alone everything that has not moved: 0.03 s and 0.06 s
-on the same slowed processor. On the 20x20 board here, moving the picked cell
-went from 94–144 ms to 1–2 ms. The arithmetic behind a paint still runs in full
-at every step; it is only the writing to the screen that is skipped, and what
-is left of the cost of a digit on that board — about 40 ms of it on this
-machine — is in neither.
+one digit, and a digit took 0.21 s to appear on board 12 on a phone three times
+slower than this machine — long enough to watch it arrive after the finger has
+gone. Each cell now remembers what it is showing — its digit, the marks under
+it, and whether it is picked, a peer, the same digit, wrong, lit by a hint or
+settled — and each run whether its clue is busted or lit, and a paint leaves
+alone everything that has not moved. Moving the picked cell went from 0.20 s to
+0.07 s on that phone, and from 94–144 ms to 1–2 ms on the 20x20 board here. The
+arithmetic behind a paint still runs in full at every step; only the writing to
+the screen is skipped.
+
+**The digit is lifted out of the cell's flow as well**, and that is the rest of
+it. Writing less took a digit from 0.21 s to 0.13 s and no further, and what
+was left was not the game's arithmetic but the browser's: `.digit` sat in the
+flow of a grid item, so new text in it had the whole board laid out again, 145
+ms of it, and the game waits for every bit of that, because the combination
+table asks a cell where it is before deciding which way to dodge and the
+question forces the layout there and then. The small marks never cost that,
+having been positioned since they were written — nine of them come to 2.5 ms.
+Positioned, a digit costs 3 ms, and from the press to the picture is 0.03 s.
+Only while the board is not zoomed: zoomed, each positioned digit becomes a
+layer of its own and a press gets slower instead, and a zoomed board is the one
+place where a digit was never slow.
 
 A rule-out lives only as long as the run it was made about. It says *not these
 digits, in these cells, given what is already written* — so the marks are kept

@@ -959,6 +959,27 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * The digit is lifted out of the cell's flow, and that is what makes a press
+ * quick. In flow it is content of a grid item, so new text in it has the
+ * browser lay the board out again: one digit measured 145 ms on a phone three
+ * times slower, and the game waits for every bit of it, because the
+ * combination table asks a cell where it is before deciding which way to
+ * dodge. The small marks have been positioned all along, which is why nine of
+ * them cost 2.5 ms. Positioned, a digit costs 3 ms, and the press to the
+ * picture falls from 0.13 s to 0.03 s.
+ *
+ * Not while the board is zoomed. There each positioned digit becomes a layer
+ * of its own and the press gets slower instead, and a zoomed board is the one
+ * place a digit was never slow.
+ */
+.board-wrap:not(.zoomed) .cell.answer .digit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
 .cell.answer .marks {
   display: none;
   position: absolute;

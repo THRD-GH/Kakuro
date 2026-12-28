@@ -40,8 +40,9 @@ import { clear, el, formatTime, many } from '../kit/dom.ts';
 import { clearerEnd, placeOverBoard, roomBeside } from './hint-place.ts';
 import type { Box } from '../kit/keep-clear.ts';
 import type { DigitTap } from './keys.ts';
-import { digitOf, tapsToTakeBack } from './keys.ts';
+import { tapsToTakeBack } from './keys.ts';
 import { closeTopOverlay } from '../kit/panels.ts';
+import { digitKey } from '../kit/keys.ts';
 import { bindTap, dropPresses } from '../kit/taps.ts';
 import { SLID_PX, bindPan, holdLight } from './touch.ts';
 import { confirmPanel, openOverlay, toast } from './overlay.ts';
@@ -999,13 +1000,21 @@ export class PlayScreen {
       return;
     }
 
-    const digit = digitOf(e);
-    if (digit > 0) {
+    /*
+     * Whether Shift is held comes from the kit and not from the event: with Num
+     * Lock on, Windows turns Shift and a digit on the number pad into an arrow
+     * with Shift already let go, and the answer Help promises went in as a
+     * pencil mark instead. With Num Lock off the arrow is an arrow, and the
+     * number pad moves the picked cell, as it does in the other games.
+     */
+    const pressed = digitKey(e);
+    if (pressed) {
+      const { digit, shift } = pressed;
       e.preventDefault();
       // A key held down repeats itself; a repeat is not a second press, and
       // taking each one as a toggle made the digit flicker in and out.
       if (e.repeat) return;
-      if (e.shiftKey) {
+      if (shift) {
         this.lastDigitKey = null;
         this.force(digit);
         return;

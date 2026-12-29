@@ -632,6 +632,13 @@ export class PlayScreen {
      * Tap toggles the digit in the cell's set; hold — or double-tap — forces
      * it in as the answer and tidies the marks in both runs. There is no mode
      * to be in and so no mode to be caught out by.
+     *
+     * `quick` is for how the pad is used in a hurry, and both halves of it are
+     * needed here. A finger that slides 8px as it lifts was a scroll to the
+     * browser, which took the press away and left the key doing nothing; and a
+     * digit entered as the finger lifts went into whatever cell the other thumb
+     * had picked by then, which with two thumbs is the next one. Both were
+     * measured on the live build, in all four games.
      */
     bindTap(
       pad,
@@ -642,6 +649,7 @@ export class PlayScreen {
           this.force(digit);
         },
         onDouble: (digit) => this.doubleDigit(digit),
+        quick: true,
       },
       (node) => Number(digitKey(node)?.dataset.digit ?? -1),
     );
@@ -677,8 +685,20 @@ export class PlayScreen {
      *
      * A tap still gets an answer: a toast saying the key wants a long press.
      * Ignored in silence, a guarded key looked as if it was broken.
+     *
+     * `quick` is for the keys that are pressed between digits — Clear, Undo and
+     * Redo — whether they want a hold or not, since a hurried finger slides off
+     * them as it does off a digit. The aid keys beside them are left as they
+     * are: `quick` tells the browser that nothing scrolls from the key, and in a
+     * window too low for the page the player still has to be able to pull it
+     * somewhere.
      */
-    const guard = (button: HTMLButtonElement, needsHold: boolean, action: () => void): void => {
+    const guard = (
+      button: HTMLButtonElement,
+      needsHold: boolean,
+      action: () => void,
+      quick = false,
+    ): void => {
       /*
        * Nothing a guarded tool does belongs in a pause: Marks, Clear, Undo and
        * Redo would be editing a board nobody can see, and Check and Hint would
@@ -690,7 +710,7 @@ export class PlayScreen {
         if (!this.paused) action();
       };
       if (!needsHold) {
-        bindTap(button, { onTap: play });
+        bindTap(button, { onTap: play, quick });
         return;
       }
       const name = button.getAttribute('aria-label') ?? 'this key';
@@ -701,11 +721,14 @@ export class PlayScreen {
           play();
         },
         // Undo and Redo are greyed out with nothing to take back, and a nudge
-        // to hold a key that could do nothing anyway would only be noise.
+        // to hold a key that could do nothing anyway would only be noise. The
+        // light goes out with the hold, which another thumb coming down ends.
         onTap: () => {
+          light();
           if (!button.disabled) toast(`Hold ${name} to use it.`);
         },
         doubleTap: false,
+        quick,
       });
     };
 
@@ -722,7 +745,7 @@ export class PlayScreen {
     guard(marks, marksNeedsHold, () => this.fillMarks());
 
     const erase = tool('edit', 'Clear', clearNeedsHold, eraseIcon());
-    guard(erase, clearNeedsHold, () => this.eraseCell());
+    guard(erase, clearNeedsHold, () => this.eraseCell(), true);
 
     const check = tool('aid', 'Check', checkNeedsHold, checkIcon());
     guard(check, checkNeedsHold, () => this.check());
@@ -731,8 +754,8 @@ export class PlayScreen {
     guard(hint, hintNeedsHold, () => this.hint());
 
     // One setting for both, as killer-sudoku has it: a stray Redo unpicks a move as surely as a stray Undo.
-    guard(this.undoButton, undoNeedsHold, () => this.undo());
-    guard(this.redoButton, undoNeedsHold, () => this.redo());
+    guard(this.undoButton, undoNeedsHold, () => this.undo(), true);
+    guard(this.redoButton, undoNeedsHold, () => this.redo(), true);
 
     this.tableButton = tool('session', 'Table', false, tableIcon());
     this.tableButton.setAttribute('aria-pressed', 'false');

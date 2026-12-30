@@ -12,8 +12,8 @@ const SLID_PX = 10;
 /**
  * The light under a finger that is holding a key.
  *
- * On as the finger lands, out as it lifts, slides off the key, or the hold goes
- * off — which the caller says, from the hold itself. `keyOf` says which key an
+ * On as the finger lands, out as it lifts, leaves the key, or the hold goes off
+ * — which the caller says, from the hold itself. `keyOf` says which key an
  * element belongs to, for a control of several keys such as the keypad. Gives
  * back the way to put the light out.
  */
@@ -28,17 +28,33 @@ export function holdLight(
     lit = null;
     from = null;
   };
+  /*
+   * Gone from the key it landed on, where the hold will not go off either. The kit's
+   * own rule, so that the light says what the key will do: a finger that has rolled a
+   * little is still on it, and beyond that it is where it is now that counts.
+   */
+  const follow = (x: number, y: number): void => {
+    if (from === null || Math.hypot(x - from.x, y - from.y) <= SLID_PX) return;
+    const under = document.elementFromPoint(x, y);
+    if (under === null || !control.contains(under) || keyOf(under) !== lit) out();
+  };
   control.addEventListener('pointerdown', (e) => {
     out();
     lit = keyOf(e.target as Element);
     from = { x: e.clientX, y: e.clientY };
     lit?.classList.add('holding');
   });
-  // Slid off the key it landed on, where the hold will not go off either.
-  control.addEventListener('pointermove', (e) => {
-    if (from !== null && Math.hypot(e.clientX - from.x, e.clientY - from.y) > SLID_PX) out();
+  control.addEventListener('pointermove', (e) => follow(e.clientX, e.clientY));
+  /*
+   * A finger the browser has taken for a scroll where nothing scrolls keeps its hold
+   * from kit v9 on, but it sends no pointer events any more — and `pointercancel` and
+   * `pointerleave` are how it says so. Its touches go on reporting to the element it
+   * landed on, so they are what the light goes by from then on.
+   */
+  control.addEventListener('touchmove', (e) => follow(e.changedTouches[0].clientX, e.changedTouches[0].clientY), {
+    passive: true,
   });
-  for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) control.addEventListener(type, out);
+  for (const type of ['pointerup', 'touchend', 'touchcancel'] as const) control.addEventListener(type, out);
   return out;
 }
 

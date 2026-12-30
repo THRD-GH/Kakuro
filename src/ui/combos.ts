@@ -69,6 +69,28 @@ export class CombosBar {
     this.paint();
   }
 
+  /**
+   * Whether a chip lets the table be scrolled from it.
+   *
+   * `quick` tells the browser that nothing scrolls from a chip, which is how a
+   * hurried finger keeps its press. But the strip is capped at 45% of the
+   * board, and a table with more in it than that has to be scrollable from
+   * anywhere in it, chips and all. So the up-and-down goes back when there is
+   * more in the box than fits, and off again when it fits.
+   *
+   * Read after every painting, and not only when the box changes size: a
+   * crossing with more combinations than the last one fills a box of exactly
+   * the same height.
+   */
+  fitScroll(): void {
+    const box = this.node.parentElement;
+    if (box === null) return;
+    const scrolls = box.scrollHeight > box.clientHeight + 1;
+    for (const chip of this.node.querySelectorAll<HTMLElement>('.combo')) {
+      chip.style.touchAction = scrolls ? 'pan-y' : 'none';
+    }
+  }
+
   private paint(): void {
     clear(this.node);
     const cell = this.cell;
@@ -80,6 +102,7 @@ export class CombosBar {
     for (const run of [this.game.acrossRun(cell), this.game.downRun(cell)]) {
       if (run) this.node.append(this.rowFor(run));
     }
+    this.fitScroll();
   }
 
   /** The digits written into a run, which is what its rule-outs are about. */
@@ -246,6 +269,14 @@ export class CombosBar {
        *
        * `this.struck` is what a later repaint reads, so the mark survives one
        * even though nothing is rebuilt here.
+       *
+       * `quick`, because the table is tapped in the same hurry as the keypad.
+       * One finger sliding up to 16px as it lifted pencilled in fourteen of
+       * thirty taps on the live build, the browser taking thirteen of the
+       * presses away as scrolls. A drag right across the strip is still
+       * neither a pencilling nor a rule-out: past 48px and off the chip
+       * `bindTap` drops the tap, and a hold that has wandered to another chip
+       * does nothing.
        */
       const light = holdLight(chip);
       bindTap(chip, {
@@ -264,6 +295,7 @@ export class CombosBar {
         // the same digits again, where ruling out by accident takes the one
         // combination that fits off the table.
         doubleTap: false,
+        quick: true,
       });
       list.append(chip);
     }

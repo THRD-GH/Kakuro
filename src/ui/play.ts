@@ -43,8 +43,8 @@ import type { DigitTap } from './keys.ts';
 import { tapsToTakeBack } from './keys.ts';
 import { closeTopOverlay } from '../kit/panels.ts';
 import { digitKey } from '../kit/keys.ts';
-import { bindTap, dropPresses } from '../kit/taps.ts';
-import { SLID_PX, bindPan, holdLight } from './touch.ts';
+import { bindTap } from '../kit/taps.ts';
+import { bindPan, holdLight } from './touch.ts';
 import { confirmPanel, openOverlay, toast } from './overlay.ts';
 import { themeToggle } from './theme-toggle.ts';
 import { opensZoomed } from './zoom-fit.ts';
@@ -109,18 +109,16 @@ export class PlayScreen {
    */
   private combosSide: StripSide = 'bottom';
   private dragFrom: number | null = null;
-  /**
-   * Where a finger landed on the strip.
-   *
-   * The combinations lie on a board that is dragged, and the strip floats over
-   * it, so a finger that moves here is panning the board and means neither a
-   * tap nor a hold. The chips are the kit's taps now, and this is how the press
-   * is given up: without it a finger that slid half an inch and lifted still
-   * pencilled in the chip it had landed on.
+  /*
+   * A press on the strip used to be given up as soon as the finger had moved
+   * 10px, because the combinations lie on a board that is dragged and the
+   * strip floats over it. That is less than a hurried finger slides, and it
+   * threw away half of the taps on the table. The chips are `quick` now:
+   * nothing is panned from one, and what a finger does beyond a tap `bindTap`
+   * judges itself. All that is left here is the drag by the clue badge, which
+   * is no chip and takes no press away.
    */
-  private pressFrom: { x: number; y: number } | null = null;
   private readonly onCombosDown = (e: PointerEvent): void => {
-    this.pressFrom = { x: e.clientX, y: e.clientY };
     const on = e.target as HTMLElement | null;
     if (!on?.closest('.combos-clue')) return;
     const overlays = this.node.querySelector<HTMLElement>('.board-overlays');
@@ -138,11 +136,6 @@ export class PlayScreen {
     }
   };
   private readonly onCombosMove = (e: PointerEvent): void => {
-    // On the strip: more than 10 px from where it landed, and the press is given up.
-    if (this.pressFrom !== null && Math.hypot(e.clientX - this.pressFrom.x, e.clientY - this.pressFrom.y) > SLID_PX) {
-      this.pressFrom = null;
-      dropPresses();
-    }
     if (this.dragFrom === null) return;
     // A little slop first, so resting a finger on a badge is not a drag.
     if (Math.abs(e.clientY - this.dragFrom) < 8) return;
@@ -163,7 +156,6 @@ export class PlayScreen {
   };
   private readonly onCombosUp = (): void => {
     this.dragFrom = null;
-    this.pressFrom = null;
   };
   /** The last digit typed on a keyboard, to tell a double press from two presses. */
   private lastDigitKey: { digit: number; cell: number; at: number } | null = null;
@@ -431,6 +423,8 @@ export class PlayScreen {
     const overlays = this.node.querySelector<HTMLElement>('.board-overlays');
     const bar = this.node.querySelector<HTMLElement>('.combos-wrap');
     if (!area || !pane || !overlays || !bar) return;
+    // A box that has changed size holds a different amount of what is in it.
+    this.combos.fitScroll();
     /*
      * A finished board keeps the place it was played in. The solve folds the
      * table away, and letting the dodge see that would hand the strip it stood
@@ -759,14 +753,22 @@ export class PlayScreen {
 
     this.tableButton = tool('session', 'Table', false, tableIcon());
     this.tableButton.setAttribute('aria-pressed', 'false');
-    this.tableButton.addEventListener('click', () => {
-      // Like Check, Hint and pause, it does nothing once the puzzle is solved.
-      // Without this the press would flip the stored setting with nothing to
-      // show for it, and the next puzzle would open without its table.
-      if (this.finished) return;
-      this.app.settings.showCombos = !this.app.settings.showCombos;
-      saveSettings(this.app.settings);
-      this.applyCombosSetting();
+    /*
+     * Quick, like the chips it shows and hides: it is pressed in the same
+     * hurry, between digits, and a finger that slides as it lifts sends no
+     * click at all — which is why this is a tap and no longer a click.
+     */
+    bindTap(this.tableButton, {
+      onTap: () => {
+        // Like Check, Hint and pause, it does nothing once the puzzle is solved.
+        // Without this the press would flip the stored setting with nothing to
+        // show for it, and the next puzzle would open without its table.
+        if (this.finished) return;
+        this.app.settings.showCombos = !this.app.settings.showCombos;
+        saveSettings(this.app.settings);
+        this.applyCombosSetting();
+      },
+      quick: true,
     });
 
     this.zoomButton = el('button', {

@@ -7,7 +7,7 @@
  */
 
 /** How far a finger may slide and still be on the key it landed on. The kit's own figure. */
-export const SLID_PX = 10;
+const SLID_PX = 10;
 
 /**
  * The light under a finger that is holding a key.

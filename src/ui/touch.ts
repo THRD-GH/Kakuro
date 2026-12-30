@@ -45,6 +45,11 @@ export function holdLight(
     lit?.classList.add('holding');
   });
   control.addEventListener('pointermove', (e) => follow(e.clientX, e.clientY));
+  // A mouse is not held to the key the way a finger is, so once it has left the control
+  // nothing more is heard of it here and this is the last word on where it went.
+  control.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse') out();
+  });
   /*
    * A finger the browser has taken for a scroll where nothing scrolls keeps its hold
    * from kit v9 on, but it sends no pointer events any more — and `pointercancel` and

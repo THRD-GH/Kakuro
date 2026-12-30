@@ -86,27 +86,46 @@ export function unfinishedRow(
   const filled = saved.values.filter((digit) => digit > 0).length;
   const total = saved.puzzle.solution.filter((digit) => digit > 0).length;
 
+  /*
+   * What it is on one line, how it was left on the next, and neither of them
+   * ever broken in two.
+   *
+   * All four side by side came to more than a phone's width, so the grid gave
+   * the middle of them what was left: forty pixels, which turned
+   * `20×20 · Yellow belt` into three lines of one or two words and every box
+   * in the list half as tall again as anything in it. Two lines of their own
+   * are shorter than that and read in the order the words are wanted: which
+   * puzzle, then what became of it.
+   */
   const resume = el(
     'button',
     { class: 'picker-open', type: 'button', 'aria-label': `Resume ${displayPuzzleId(id)}` },
-    el('b', { text: displayPuzzleId(id) }),
-    // Belts everywhere a difficulty is named: a level number is the game's
-    // own bookkeeping and means nothing to anyone playing it.
-    el('span', { class: 'picker-what', text: `${id.size}×${id.size} · ${BELTS[id.level].name}` }),
+    el(
+      'span',
+      { class: 'picker-line' },
+      el('b', { text: displayPuzzleId(id) }),
+      // Belts everywhere a difficulty is named: a level number is the game's
+      // own bookkeeping and means nothing to anyone playing it.
+      el('span', { class: 'picker-what', text: `${id.size}×${id.size} · ${BELTS[id.level].name}` }),
+    ),
     /*
      * Two clocks, and both are worth knowing: how long ago you put it down,
      * and how long you had spent on it when you did. The second is
      * bracketed so it does not read as another date beside the first.
      */
-    el('span', {
-      class: 'picker-when',
-      title: saved.savedAt === undefined ? undefined : formatDate(saved.savedAt),
-      text: saved.savedAt === undefined ? '' : timeAgo(saved.savedAt),
-    }),
-    el('span', {
-      class: 'picker-when',
-      text: `${Math.round((filled / total) * 100)}% · (${formatTime(saved.elapsedMs)})`,
-    }),
+    el(
+      'span',
+      { class: 'picker-line' },
+      el('span', {
+        class: 'picker-when',
+        title: saved.savedAt === undefined ? undefined : formatDate(saved.savedAt),
+        text: saved.savedAt === undefined ? '' : timeAgo(saved.savedAt),
+      }),
+      el('span', {
+        class: 'picker-when',
+        text: `${Math.round((filled / total) * 100)}% · (${formatTime(saved.elapsedMs)})`,
+      }),
+    ),
   );
   resume.addEventListener('click', () => {
     events.opening?.();

@@ -2516,49 +2516,50 @@ p {
 }
 
 /*
- * What the puzzle is, and what became of it: side by side where there is room
- * for both, and one above the other where there is not.
+ * The name with how the game was left opposite it, and the size and the belt
+ * under the name, however wide the screen is.
  *
- * Four things across one row needed more than a phone is wide, and the column
- * in the middle of them was left about forty pixels, so `20×20 · Yellow belt`
- * came out three lines deep and every box in the list stood half as tall again
- * as the words in it.
+ * The two on the left are floats, so the rest runs round them. Where a phone is
+ * too narrow for the whole of the first line, the end of it goes on the second,
+ * opposite the belt, and the box is still two lines tall.
  */
 .picker-open {
   flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.1rem 0.75rem;
-  padding: 0.45rem 0.65rem;
-  text-align: left;
-}
-
-/*
- * A line of one: its parts sit side by side, and none of them is ever broken.
- * They fit as they are on the narrowest phone the game is built for; if ever
- * they do not, the line gives way between two of them rather than inside
- * `Yellow belt`.
- */
-.picker-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.1rem 0.5rem;
-  max-width: 100%;
-}
-
-.picker-open b {
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.95rem;
+  line-height: 1.2rem;
+  text-align: right;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
-.picker-what,
-.picker-when {
+.picker-open b,
+.picker-what {
+  float: left;
+}
+
+.picker-what {
+  clear: left;
+}
+
+.picker-what small,
+.picker-when,
+.picker-done {
   color: var(--dim);
-  font-size: 0.74rem;
-  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  /* Less than the line has, so none of them makes it taller. */
+  line-height: 1;
+}
+
+/* A line may end between two of these, never inside one. */
+.picker-open > * {
   white-space: nowrap;
+}
+
+.picker-when,
+.picker-done {
+  display: inline-block;
+  margin-left: 0.4rem;
 }
 
 .picker-bin {

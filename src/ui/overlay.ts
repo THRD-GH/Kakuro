@@ -113,3 +113,12 @@ export function confirmPanel(
     ],
   });
 }
+
+/**
+ * The same for the parts of the kit that ask something. They have the whole question in one
+ * piece, so what comes after the question mark goes into the note.
+ */
+export function ask(question: string, onYes: () => void, yesLabel = 'Yes'): void {
+  const end = question.indexOf('?') + 1;
+  confirmPanel(question.slice(0, end), question.slice(end).trim(), yesLabel, onYes);
+}

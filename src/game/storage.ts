@@ -3,6 +3,7 @@ import type { Puzzle, PuzzleId, Size } from '../core/types.ts';
 import { formatPuzzleId, isSize, parsePuzzleId } from '../core/types.ts';
 import { daysWith } from '../kit/days.ts';
 import { read, write } from '../kit/stored.ts';
+import type { ThemeSettings } from '../kit/theme.ts';
 
 /*
  * Everything this game keeps is under `kk:v1:`. The DanDoku games share one
@@ -38,25 +39,13 @@ export const POOL_SIZE = 500;
  */
 export const POOL_SIZES = [500, 1000, 2500, 5000] as const;
 
-export type Theme = 'night' | 'day' | 'contrast';
-
-/** The two dark themes: what the one-tap toggle on the bar swaps day for. */
-export type DarkTheme = Exclude<Theme, 'day'>;
-
 /** Which side of the controls the digits sit on, as killer-sudoku names it. */
 export type KeypadSide = 'left' | 'right';
 
 /** Which side of the board the whole column stands on, where it stands beside it. */
 export type LandscapeSide = 'left' | 'right';
 
-export interface Settings {
-  theme: Theme;
-  /**
-   * Which dark theme the toggle on the bar comes back to, kept so that a
-   * player who chose High contrast is not quietly moved to Night by the first
-   * tap of it. Whichever dark theme was last in use, however it was chosen.
-   */
-  darkTheme: DarkTheme;
+export interface Settings extends ThemeSettings {
   /**
    * Which side the digits sit on, with the tools across from them. The
    * orientation of the keypad, in the four games' shared wording, and not
@@ -177,7 +166,7 @@ export interface SavedGame {
 
 // ------------------------------------------------------------------ settings
 
-const isDarkTheme = (theme: unknown): theme is DarkTheme => theme === 'night' || theme === 'contrast';
+const isDarkTheme = (theme: unknown): theme is ThemeSettings['darkTheme'] => theme === 'night' || theme === 'contrast';
 
 export function loadSettings(): Settings {
   const saved = read<Partial<Settings>>(KEY.settings, {});
@@ -224,15 +213,6 @@ export function loadSettings(): Settings {
 
 export function saveSettings(settings: Settings): void {
   write(KEY.settings, settings);
-}
-
-/**
- * What the one-tap toggle does next: day from either dark theme, and back to
- * the dark one last in use. Here rather than in the button, because it is a
- * rule about the setting and worth a test of its own.
- */
-export function nextTheme(settings: Pick<Settings, 'theme' | 'darkTheme'>): Theme {
-  return settings.theme === 'day' ? settings.darkTheme : 'day';
 }
 
 // ------------------------------------------------------------------- history

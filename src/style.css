@@ -1900,22 +1900,6 @@ p {
 }
 
 /*
- * The copies you can move your games to. Two of them share a row as Export
- * and Import do, but there is no reason the game is served from only two, and
- * `.tabs` would answer a third by cutting all of them to a thumb's width and
- * breaking the addresses across lines mid-word. These take the width of what
- * they say and wrap when there is no more room.
- */
-.tabs.wrapped {
-  flex-wrap: wrap;
-}
-
-.tabs.wrapped button {
-  flex: 1 1 auto;
-  padding-inline: 0.6rem;
-}
-
-/*
  * The accent is a hue for marking things, not a colour to write in: on the
  * chosen button's own fill it came to 3.8:1 by day and 4.1:1 on High contrast,
  * under the 4.5 that text this size asks for. What the rest of the panel is
@@ -2066,10 +2050,6 @@ p {
   text-align: right;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-}
-
-.bg-photo {
-  margin-top: 8px;
 }
 
 .won {
@@ -2488,29 +2468,19 @@ p {
   text-align: left;
 }
 
-.resume-open b {
-  font-size: 0.9rem;
-}
-
-.resume-open span {
-  color: var(--dim);
-  font-size: 0.76rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.picker-summary {
+.summary {
   color: var(--dim);
   font-size: 0.82rem;
   line-height: 1.45;
   margin-bottom: 0.5rem;
 }
 
-.picker-rows {
+.unfinished-picker {
   display: grid;
   gap: 0.35rem;
 }
 
-.picker-row {
+.unfinished-row {
   display: flex;
   gap: 0.35rem;
 }
@@ -2523,7 +2493,7 @@ p {
  * too narrow for the whole of the first line, the end of it goes on the second,
  * opposite the belt, and the box is still two lines tall.
  */
-.picker-open {
+.statrow.open {
   flex: 1;
   min-width: 0;
   padding: 0.45rem 0.55rem;
@@ -2533,43 +2503,47 @@ p {
   font-variant-numeric: tabular-nums;
 }
 
-.picker-open b,
-.picker-what {
+/* A line may end between two of these, never inside one. */
+.statrow.open > * {
+  white-space: nowrap;
+}
+
+/* The name. */
+.statrow.open > :first-child {
   float: left;
+  font-weight: 700;
 }
 
-.picker-what {
-  clear: left;
-}
-
-.picker-what small,
-.picker-when,
-.picker-done {
+.when {
+  display: inline-block;
+  margin-left: 0.4rem;
   color: var(--dim);
   font-size: 0.72rem;
   /* Less than the line has, so none of them makes it taller. */
   line-height: 1;
 }
 
-/* A line may end between two of these, never inside one. */
-.picker-open > * {
-  white-space: nowrap;
+.when.what {
+  float: left;
+  clear: left;
+  margin-left: 0;
 }
 
-.picker-when,
-.picker-done {
-  display: inline-block;
-  margin-left: 0.4rem;
+/* As tall as the line under the name, so that small print beside it is level with it. */
+.when.what::before {
+  content: '';
+  font-size: 0.95rem;
+  line-height: 1.2rem;
 }
 
-.picker-bin {
+.rowx {
   flex: 0 0 2.6rem;
   display: grid;
   place-items: center;
   color: var(--dim);
 }
 
-.picker-bin:hover {
+.rowx:hover {
   color: var(--error);
   border-color: var(--error);
 }
@@ -2988,6 +2962,11 @@ body.has-bg .stats {
   font-family: var(--font-mono);
   font-size: 0.66rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* The gap that everything on this page has. */
+.stats .unfinished-picker {
+  padding-top: 0.55rem;
 }
 
 /* Six belts and four boards: they wrap on a phone rather than squeeze. */

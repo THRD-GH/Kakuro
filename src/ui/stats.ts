@@ -9,15 +9,14 @@ import {
   resetPool,
   streak,
   totalStats,
-  unfinishedSaves,
 } from '../game/storage.ts';
 import type { AppContext } from './app-context.ts';
 import { BELTS } from './belt.ts';
 import { clear, el, formatDate, formatTime } from '../kit/dom.ts';
-import { backIcon } from './icons.ts';
+import { backIcon } from '../kit/icons.ts';
 import { confirmPanel, toast } from './overlay.ts';
 import { bindTap } from '../kit/taps.ts';
-import { unfinishedRow } from './resume-picker.ts';
+import { unfinishedList } from './resume-picker.ts';
 
 /** A belt's colour word, which is what it is called where there is no room for "belt". */
 const beltWord = (level: Level): string => BELTS[level].name.replace(' belt', '');
@@ -29,8 +28,8 @@ const beltWord = (level: Level): string => BELTS[level].name.replace(' belt', ''
  *
  * A pool here is a board and a belt, where killer's is a level and a source, so
  * the last section has a row of belts and a row of boards. The unfinished games
- * are the saved ones the menu's picker lists, drawn by the same row, so the two
- * lists cannot drift into saying different things.
+ * are the list the menu's picker has, so the two cannot drift into saying
+ * different things.
  */
 export function buildStats(app: AppContext, initial: Level): HTMLElement {
   let level: Level = initial;
@@ -50,11 +49,10 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
   back.addEventListener('click', () => app.leaveStats());
 
   const totals = el('div', { class: 'stats-totals' });
-  const unfinishedSummary = el('p', { class: 'picker-summary' });
-  const unfinishedRows = el('div', { class: 'picker-rows' });
+  const unfinished = el('div');
   const beltTabs = el('div', { class: 'tabs stats-tabs', role: 'group', 'aria-label': 'Belt' });
   const boardTabs = el('div', { class: 'tabs stats-tabs', role: 'group', 'aria-label': 'Board' });
-  const summary = el('p', { class: 'picker-summary' });
+  const summary = el('p', { class: 'summary' });
   const rows = el('div', { class: 'stats-rows' });
 
   /** The answer to "how am I doing", which is what anyone opens a stats screen for. */
@@ -63,7 +61,7 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
     const t = totalStats(app.history);
     const days = streak();
     if (t.played === 0) {
-      totals.append(el('p', { class: 'picker-summary', text: 'Nothing played yet. Every puzzle you open is counted here.' }));
+      totals.append(el('p', { class: 'summary', text: 'Nothing played yet. Every puzzle you open is counted here.' }));
       return;
     }
     const tile = (value: string, label: string): HTMLElement =>
@@ -78,16 +76,6 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
       // Where the solving has actually happened, belt by belt.
       el('p', { class: 'stats-spread', text: LEVELS.map((l) => `${beltWord(l)} ${t.byLevel[l] ?? 0}`).join(' · ') }),
     );
-  };
-
-  const drawUnfinished = (): void => {
-    const saves = unfinishedSaves();
-    unfinishedSummary.textContent =
-      saves.length === 0
-        ? 'No unfinished games.'
-        : `${saves.length} unfinished ${saves.length === 1 ? 'game' : 'games'}. Tap one to pick it up, or the bin to throw it away.`;
-    clear(unfinishedRows);
-    for (const saved of saves) unfinishedRows.append(unfinishedRow(app, saved, { thrownAway: () => draw() }));
   };
 
   const drawPool = (): void => {
@@ -187,12 +175,13 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
       }
       rows.append(row);
     }
-    if (played.length === 0) rows.append(el('p', { class: 'picker-summary', text: 'Nothing played on this board and belt yet.' }));
+    if (played.length === 0) rows.append(el('p', { class: 'summary', text: 'Nothing played on this board and belt yet.' }));
   };
 
   const draw = (): void => {
     drawTotals();
-    drawUnfinished();
+    // Made anew each time, because what its bins ask depends on the history.
+    unfinished.replaceChildren(unfinishedList(app, draw));
     drawPool();
   };
 
@@ -229,8 +218,7 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
     heading('Everything played'),
     totals,
     heading('Unfinished games'),
-    unfinishedSummary,
-    unfinishedRows,
+    unfinished,
     heading('By belt and board'),
     beltTabs,
     boardTabs,

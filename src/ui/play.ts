@@ -27,11 +27,9 @@ import {
   pauseIcon,
   playIcon,
   redoIcon,
-  tableIcon,
   undoIcon,
-  unzoomIcon,
-  zoomIcon,
-} from './icons.ts';
+} from '../kit/icons.ts';
+import { tableIcon, unzoomIcon, zoomIcon } from './icons.ts';
 import { BELTS } from './belt.ts';
 import { Board } from './board.ts';
 import { CombosBar, dodgeSide, fillCandidates } from './combos.ts';
@@ -46,7 +44,7 @@ import { digitKey } from '../kit/keys.ts';
 import { bindTap } from '../kit/taps.ts';
 import { bindPan, holdLight } from './touch.ts';
 import { confirmPanel, openOverlay, toast } from './overlay.ts';
-import { themeToggle } from './theme-toggle.ts';
+import { themeToggle } from '../kit/theme.ts';
 import { opensZoomed } from './zoom-fit.ts';
 
 /**
@@ -590,7 +588,7 @@ export class PlayScreen {
       back,
       el('div', { class: 'play-id' }, el('b', { text: displayPuzzleId(id) }), this.claim),
       this.clock,
-      themeToggle(this.app),
+      themeToggle(() => this.app.settings, (theme) => this.app.setTheme(theme)),
       menu,
     );
   }

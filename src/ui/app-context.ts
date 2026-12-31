@@ -1,5 +1,6 @@
 import type { Level, PuzzleId, Size } from '../core/types.ts';
-import type { History, SavedGame, Settings, Theme } from '../game/storage.ts';
+import type { History, SavedGame, Settings } from '../game/storage.ts';
+import type { Theme } from '../kit/theme.ts';
 
 /**
  * The board last finished, waiting to be looked at again.
@@ -24,7 +25,7 @@ export interface FinishedBoard {
 
 /** What the screens are allowed to ask of the app shell. */
 export interface AppContext {
-  settings: Settings;
+  readonly settings: Settings;
   history: History;
   /** How many puzzles each board and level is numbered up to: the setting, read live. */
   readonly poolSize: number;

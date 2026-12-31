@@ -36,7 +36,7 @@ import {
   unfinishedSaves,
   unplayedNumbers,
 } from './game/storage.ts';
-import type { History, SavedGame, Settings, Theme } from './game/storage.ts';
+import type { History, SavedGame, Settings } from './game/storage.ts';
 import type { AppContext, FinishedBoard } from './ui/app-context.ts';
 import { clear, el, many } from './kit/dom.ts';
 import { openHelp } from './ui/help.ts';
@@ -44,11 +44,12 @@ import { buildMenu } from './ui/menu.ts';
 import { backWith } from './kit/back.ts';
 import { overlaysOpen } from './kit/panels.ts';
 import { screenChanged } from './kit/taps.ts';
+import { paintThemeToggles } from './kit/theme.ts';
+import type { Theme } from './kit/theme.ts';
 import { closeAllOverlays, confirmPanel, toast } from './ui/overlay.ts';
 import { PlayScreen } from './ui/play.ts';
 import { openSettings } from './ui/settings.ts';
 import { buildStats } from './ui/stats.ts';
-import { paintThemeToggles } from './ui/theme-toggle.ts';
 import { applyBackground } from './ui/backgrounds.ts';
 
 /** `how many` of them, picked at random, without repeats. */
@@ -88,7 +89,7 @@ askToKeep();
 const forgotten = retireGeneratedPuzzles();
 
 class App implements AppContext {
-  settings: Settings = loadSettings();
+  readonly settings: Settings = loadSettings();
   history: History = loadHistory();
   get poolSize(): number {
     return this.settings.poolSize;
@@ -224,7 +225,8 @@ class App implements AppContext {
    * followed to get here.
    */
   absorb(): void {
-    this.settings = loadSettings();
+    // Filled in and not replaced: an open Settings panel holds on to it.
+    Object.assign(this.settings, loadSettings());
     this.history = loadHistory();
     this.applyTheme();
     this.applyKeypadSide();

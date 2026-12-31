@@ -506,9 +506,9 @@ The chart on the menu bar, or Stats in a puzzle's own menu, opens a screen laid
 out as killer-sudoku's is. First the totals across everything played: puzzles
 solved of those opened, the average and best times, the run of days with a
 puzzle solved, the hints and checks spent over every round played, and how many
-were solved on each belt. Then the unfinished games — the same saved games the menu's picker lists,
-drawn by the same row, with the same tap to pick one up and bin to throw it
-away. Last, the puzzles of one board and belt: a row of belts and a row of
+were solved on each belt. Then the unfinished games, which is the same list
+that the menu's picker has: a tap picks one up, and the bin throws it away.
+Last, the puzzles of one board and belt: a row of belts and a row of
 boards where killer has levels and sources, a line of what has been played,
 solved and is left, and a row for each puzzle with its date and best time.
 
@@ -848,9 +848,10 @@ ignores it.
 and how you write into it, Display for how it looks and what the device does.
 The switches are the house switch — a square track framed in ink, a square
 knob that slides across and inks the whole thing in when on — and a choice
-such as the theme is a row of buttons with one lit. The one place Kakuro keeps
-its own way is that each switch is still a real button with a switch role,
-which a keyboard and a screen reader can work.
+such as the theme is a row of buttons with one lit. Each switch is a real
+button with a switch role, which a keyboard and a screen reader can work. The
+rows are the kit's. What each of them sets, and what happens then, is
+Kakuro's.
 
 **Each belt has a `?`**, which says what it asks before you commit to one: the
 technique it introduces, named and explained in the solver's own words, so the
@@ -1115,14 +1116,14 @@ nobody stays on.
   [dandoku-kit](https://github.com/THRD-GH/dandoku-kit) at the version in
   `kit.lock.json`: the page and its safety net, what a finger does, which digit a
   key is, panels and short messages, the Back button, making puzzles in a
-  worker, what is stored
-  and its backups, the days behind the streak, keeping a panel clear of the
-  cells it speaks of, the page helpers, the new-version notice and the check
-  for one, the screen
-  lock, the backgrounds and the fireworks for the browser, the service worker,
-  the page's head and the build stamp for the build. Changed there and taken
-  again, never edited here; every build checks these files against the lock and
-  stops if one has moved
+  worker, what is stored and its backups, the days behind the streak, keeping a
+  panel clear of the cells it speaks of, the page helpers, the icons, the button
+  for the theme, the rows of Settings, the list of unfinished games, the
+  new-version notice and the check for one, the screen lock, the backgrounds and
+  the fireworks for the browser, the service worker, the page's head, the app
+  icons and the build stamp for the build. Changed there and taken again, never
+  edited here; every build checks these files against the lock and stops if one
+  has moved
 
 A save is filed under its printed id, and that id has been through three
 formats: `level-Nnumber`, then with the board size in front of it, then with

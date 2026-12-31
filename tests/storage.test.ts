@@ -23,7 +23,6 @@ import {
   MAX_SAVES,
   arrivingGames,
   mergeBackup,
-  nextTheme,
   poolStats,
   putSave,
   recordFinish,
@@ -548,18 +547,8 @@ test('a keypad side that is not left or right falls back to left', () => {
   assert.equal(loadSettings().undoNeedsHold, false);
 });
 
-// The moon on the bar: one button, three themes.
-test('the toggle swaps day against the dark theme last in use', () => {
-  assert.equal(nextTheme({ theme: 'day', darkTheme: 'night' }), 'night');
-  assert.equal(nextTheme({ theme: 'night', darkTheme: 'night' }), 'day');
-  /*
-   * High contrast is a choice somebody made for a reason, and a tap that said
-   * nothing about it must not spend it: it gives day, and day gives it back.
-   */
-  assert.equal(nextTheme({ theme: 'contrast', darkTheme: 'contrast' }), 'day');
-  assert.equal(nextTheme({ theme: 'day', darkTheme: 'contrast' }), 'contrast');
-});
-
+// The moon on the bar goes to the dark theme that is stored here. What it does with it is the
+// kit's, and is tested there.
 test('a stored dark theme that is not a dark theme falls back to night', () => {
   store.clear();
   saveSettings({ ...DEFAULT_SETTINGS, darkTheme: 'day' as 'night' });
@@ -573,9 +562,7 @@ test('settings written before the toggle existed come back to the theme they are
   // All anyone had chosen then was the theme itself.
   store.set('kk:v1:settings', JSON.stringify({ theme: 'contrast' }));
   const settings = loadSettings();
-  assert.equal(settings.darkTheme, 'contrast', 'High contrast is the dark theme in use, so it is the one to come back to');
-  assert.equal(nextTheme(settings), 'day');
-  assert.equal(nextTheme({ ...settings, theme: 'day' }), 'contrast', 'and not night, which nobody chose');
+  assert.equal(settings.darkTheme, 'contrast', 'High contrast is the dark theme in use, so it is the one to come back to, and not night, which nobody chose');
 
   store.set('kk:v1:settings', JSON.stringify({ theme: 'day' }));
   assert.equal(loadSettings().darkTheme, 'night', 'in daylight there is nothing to go on but the default');
@@ -598,9 +585,8 @@ test('a backup from before the toggle comes back in the theme it was taken in', 
   assert.equal(written.darkTheme, 'night', 'a restore writes every default beside what the file holds');
 
   const settings = loadSettings();
-  assert.equal(settings.darkTheme, 'contrast', 'and High contrast is what is on the screen');
-  assert.equal(nextTheme(settings), 'day');
-  assert.equal(nextTheme({ ...settings, theme: 'day' }), 'contrast', 'not the night the restore wrote');
+  assert.equal(settings.theme, 'contrast');
+  assert.equal(settings.darkTheme, 'contrast', 'High contrast is what is on the screen, so the moon comes back to it and not to the night the restore wrote');
 });
 
 // -------------------------------------------------------------------- stats

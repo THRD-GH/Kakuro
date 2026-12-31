@@ -5,8 +5,8 @@ import { openResumePicker } from './resume-picker.ts';
 import type { AppContext } from './app-context.ts';
 import { BELTS, belt } from './belt.ts';
 import { buildStamp, el } from '../kit/dom.ts';
-import { helpIcon, settingsIcon, statsIcon } from './icons.ts';
-import { themeToggle } from './theme-toggle.ts';
+import { helpIcon, settingsIcon, statsIcon } from '../kit/icons.ts';
+import { themeToggle } from '../kit/theme.ts';
 import { openLevelInfo } from './level-info.ts';
 
 export function buildMenu(app: AppContext): HTMLElement {
@@ -32,7 +32,14 @@ export function buildMenu(app: AppContext): HTMLElement {
       'header',
       { class: 'titlebar' },
       el('span', { class: 'id', text: 'Kakuro' }),
-      el('div', { class: 'titlebar-actions' }, themeToggle(app), stats, help, settings),
+      el(
+        'div',
+        { class: 'titlebar-actions' },
+        themeToggle(() => app.settings, (theme) => app.setTheme(theme)),
+        stats,
+        help,
+        settings,
+      ),
     ),
     /*
      * The kicker names the family, as the other DanDoku games do. Two choices
@@ -78,7 +85,7 @@ export function buildMenu(app: AppContext): HTMLElement {
       resume.addEventListener('click', () => {
         const saves = unfinishedSaves();
         if (saves.length === 1) app.playPuzzle(saves[0].id);
-        else if (saves.length > 1) openResumePicker(app, () => app.goMenu());
+        else if (saves.length > 1) openResumePicker(app);
       });
       row.append(resume);
     }

@@ -1,3 +1,5 @@
+import { list } from '../kit/words.ts';
+
 /**
  * Digit sets are 9-bit masks throughout: bit 0 is a 1, bit 8 is a 9. Every
  * candidate list, every combination and every run's alphabet is one of these,
@@ -29,9 +31,6 @@ export function onlyDigit(mask: number): number {
 }
 
 /** "1, 4 and 7" — masks are shown to the player often enough to be worth it. */
-export function listDigits(mask: number): string {
-  const digits = digitsOf(mask);
-  if (digits.length === 0) return 'nothing';
-  if (digits.length === 1) return String(digits[0]);
-  return `${digits.slice(0, -1).join(', ')} and ${digits[digits.length - 1]}`;
+export function listDigits(mask: number, last?: 'and' | 'or'): string {
+  return mask === 0 ? 'nothing' : list(digitsOf(mask), last);
 }

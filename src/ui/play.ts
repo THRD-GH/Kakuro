@@ -34,7 +34,7 @@ import { BELTS } from './belt.ts';
 import { Board } from './board.ts';
 import { CombosBar, dodgeSide, fillCandidates } from './combos.ts';
 import type { StripSide } from './combos.ts';
-import { clear, el, formatTime, many } from '../kit/dom.ts';
+import { clear, el, formatTime } from '../kit/dom.ts';
 import { clearerEnd, placeOverBoard, roomBeside } from './hint-place.ts';
 import type { Box } from '../kit/keep-clear.ts';
 import type { DigitTap } from './keys.ts';
@@ -45,6 +45,8 @@ import { bindTap } from '../kit/taps.ts';
 import { bindPan, holdLight } from './touch.ts';
 import { confirmPanel, openOverlay, toast } from './overlay.ts';
 import { themeToggle } from '../kit/theme.ts';
+import { sayRemoved } from '../kit/unfinished.ts';
+import { many, word } from '../kit/words.ts';
 import { opensZoomed } from './zoom-fit.ts';
 
 /**
@@ -1153,7 +1155,7 @@ export class PlayScreen {
     for (const cell of wrong) this.game.flagged.add(cell);
     this.board.paint();
     this.queueSave();
-    toast(`${wrong.length} wrong ${wrong.length === 1 ? 'digit' : 'digits'} marked.`);
+    toast(`${many(wrong.length, 'wrong digit')} marked.`);
   }
 
   /**
@@ -1170,8 +1172,8 @@ export class PlayScreen {
       this.spots = wrong;
       this.showHintNote(
         'Something is wrong first',
-        `There ${wrong.length === 1 ? 'is a digit' : `are ${wrong.length} digits`} on the board that ` +
-          `cannot be right. Take ${wrong.length === 1 ? 'it' : 'them'} out and the hint will follow.`,
+        `There ${word(wrong.length, 'is a digit', `are ${many(wrong.length, 'digit')}`)} on the board that ` +
+          `cannot be right. Take ${word(wrong.length, 'it', 'them')} out and the hint will follow.`,
       );
       this.game.hints++;
       this.queueSave();
@@ -1473,7 +1475,7 @@ export class PlayScreen {
         this.game.hints > 0 || this.game.checks > 0
           ? el('p', {
               class: 'won-aids',
-              text: `${this.game.hints} hint${this.game.hints === 1 ? '' : 's'}, ${this.game.checks} check${this.game.checks === 1 ? '' : 's'}.`,
+              text: `${many(this.game.hints, 'hint')}, ${many(this.game.checks, 'check')}.`,
             })
           : null,
       ),
@@ -1673,14 +1675,7 @@ export class PlayScreen {
     if (!stored) return;
     this.readAt = stamp;
     this.unsaved = false;
-    if (pushedOut) {
-      // Twice as long as the ordinary word of what just happened: this one
-      // says a game is gone, and it is the only notice of it there will be.
-      toast(
-        `Only ${MAX_SAVES} unfinished games are kept. The oldest, ${displayPuzzleId(pushedOut)}, was removed.`,
-        6000,
-      );
-    }
+    if (pushedOut) sayRemoved([displayPuzzleId(pushedOut)], MAX_SAVES);
   }
 
   get puzzleId(): PuzzleId {

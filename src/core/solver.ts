@@ -1,3 +1,4 @@
+import { aNumber, many, word } from '../kit/words.ts';
 import { ALL, bit, digitsOf, listDigits, onlyDigit, popcount } from './bits.ts';
 import { combosFor, hasMatching } from './combos.ts';
 import type { Puzzle, Run } from './types.ts';
@@ -357,7 +358,7 @@ export class Solver {
             ? `${clueNameAtStart(run)} can only be ${listDigits(live[0])}.`
             : deep
               ? `Some combinations for ${clueName(run)} add up but cannot be written in, and ` +
-                `once those go, ${listDigits(struck)} has nowhere left in the run.`
+                `once those go, ${listDigits(struck)} ${word(popcount(struck), 'has', 'have')} nowhere left in the run.`
               : `Every combination left for ${clueName(run)} is made of ${listDigits(union)}, ` +
                 `so ${listDigits(struck)} cannot go in it.`,
       };
@@ -418,7 +419,7 @@ export class Solver {
           digit,
           cells: run.cells,
           removals: [],
-          text: `${clueNameAtStart(run)} needs a ${digit}, and this is the only cell in it that can take one.`,
+          text: `${clueNameAtStart(run)} needs ${aNumber(digit)}, and this is the only cell in it that can take one.`,
         };
       }
     }
@@ -473,9 +474,9 @@ export class Solver {
         cells: run.cells,
         removals,
         text:
-          `No combination for ${clueName(run)} can be dealt out with ${listDigits(struck)} ` +
-          `${removals.length === 1 ? 'in that cell' : 'in those cells'}. The rest of the run ` +
-          `would have nowhere to go.`,
+          // "Or", because a cell holds one digit.
+          `No combination for ${clueName(run)} can be dealt out with ${listDigits(struck, 'or')} ` +
+          `in ${word(removals.length, 'that cell', 'those cells')}. The rest of the run would have nowhere to go.`,
       };
     }
     return null;
@@ -523,8 +524,9 @@ export class Solver {
       }
       if (open.length === 0 || open.length > 2) return null;
 
-      const runs = `the ${used} run${used === 1 ? '' : 's'} lying inside them`;
-      const sums = `${label} total ${outerSum}, and ${runs} total ${innerSum}.`;
+      const sums =
+        `${label} total ${outerSum}, and the ${many(used, 'run')} lying inside them ` +
+        `${word(used, 'totals', 'total')} ${innerSum}.`;
 
       if (open.length === 1) {
         const cell = open[0];
@@ -588,7 +590,7 @@ export class Solver {
           return row >= start && row < start + span;
         });
         if (rows.length > 0) {
-          const step = band(rows, down, `The across clues in these ${span} rows`);
+          const step = band(rows, down, `The across clues in these ${many(span, 'row')}`);
           if (step || this.broken) return step;
         }
 
@@ -597,7 +599,7 @@ export class Solver {
           return col >= start && col < start + span;
         });
         if (cols.length > 0) {
-          const step = band(cols, across, `The down clues in these ${span} columns`);
+          const step = band(cols, across, `The down clues in these ${many(span, 'column')}`);
           if (step || this.broken) return step;
         }
       }

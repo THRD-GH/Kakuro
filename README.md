@@ -1117,13 +1117,15 @@ nobody stays on.
   `kit.lock.json`: the page and its safety net, what a finger does, which digit a
   key is, panels and short messages, the Back button, making puzzles in a
   worker, what is stored and its backups, the days behind the streak, keeping a
-  panel clear of the cells it speaks of, the page helpers, the icons, the button
-  for the theme, the rows of Settings, the list of unfinished games, the
-  new-version notice and the check for one, the screen lock, the backgrounds and
-  the fireworks for the browser, the service worker, the page's head, the app
+  panel clear of the cells it speaks of, the page helpers, the grammar of a
+  sentence with a number or a list in it, the icons, the button for the theme,
+  the rows of Settings, the list of unfinished games and what is said of them,
+  the new-version notice and the check for one, the screen lock, the backgrounds
+  and the fireworks for the browser, the service worker, the page's head, the app
   icons and the build stamp for the build. Changed there and taken again, never
   edited here; every build checks these files against the lock and stops if one
-  has moved
+  has moved, or if a sentence of the game's own chooses between one and many by
+  hand
 
 A save is filed under its printed id, and that id has been through three
 formats: `level-Nnumber`, then with the board size in front of it, then with

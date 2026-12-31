@@ -38,7 +38,7 @@ import {
 } from './game/storage.ts';
 import type { History, SavedGame, Settings } from './game/storage.ts';
 import type { AppContext, FinishedBoard } from './ui/app-context.ts';
-import { clear, el, many } from './kit/dom.ts';
+import { clear, el } from './kit/dom.ts';
 import { openHelp } from './ui/help.ts';
 import { buildMenu } from './ui/menu.ts';
 import { backWith } from './kit/back.ts';
@@ -46,6 +46,7 @@ import { overlaysOpen } from './kit/panels.ts';
 import { screenChanged } from './kit/taps.ts';
 import { paintThemeToggles } from './kit/theme.ts';
 import type { Theme } from './kit/theme.ts';
+import { many } from './kit/words.ts';
 import { closeAllOverlays, confirmPanel, toast } from './ui/overlay.ts';
 import { PlayScreen } from './ui/play.ts';
 import { openSettings } from './ui/settings.ts';
@@ -165,8 +166,8 @@ class App implements AppContext {
 
     if (forgotten > 0) {
       toast(
-        `New puzzles have been regenerated. ${forgotten} played ` +
-          `${forgotten === 1 ? 'grid is' : 'grids are'} no longer in the pool.`,
+        `New puzzles have been regenerated. ${many(forgotten, 'played grid is', 'played grids are')} ` +
+          'no longer in the pool.',
       );
     }
   }
@@ -753,7 +754,7 @@ async function acceptGames(app: App, heldOnArrival?: boolean): Promise<void> {
       } else if (brought.history === 0 && brought.saves === 0) {
         toast('Those games are already here.');
       } else {
-        toast(`Brought over ${many(brought.history, 'puzzle')} and ${many(brought.saves, 'game')}.`);
+        toast(`Brought over ${many(brought.history, 'puzzle')} and ${many(brought.saves, 'unfinished game')}.`);
       }
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Those games could not be brought over.');

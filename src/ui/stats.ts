@@ -16,6 +16,7 @@ import { clear, el, formatDate, formatTime } from '../kit/dom.ts';
 import { backIcon } from '../kit/icons.ts';
 import { confirmPanel, toast } from './overlay.ts';
 import { bindTap } from '../kit/taps.ts';
+import { word } from '../kit/words.ts';
 import { unfinishedList } from './resume-picker.ts';
 
 /** A belt's colour word, which is what it is called where there is no room for "belt". */
@@ -59,7 +60,6 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
   const drawTotals = (): void => {
     clear(totals);
     const t = totalStats(app.history);
-    const days = streak();
     if (t.played === 0) {
       totals.append(el('p', { class: 'summary', text: 'Nothing played yet. Every puzzle you open is counted here.' }));
       return;
@@ -70,9 +70,9 @@ export function buildStats(app: AppContext, initial: Level): HTMLElement {
       tile(String(t.finished), `solved of ${t.played}`),
       tile(t.averageMs === null ? '—' : formatTime(t.averageMs), 'average'),
       tile(t.best === null ? '—' : formatTime(t.best.ms), t.best === null ? 'best' : `best · ${displayPuzzleId(t.best.id)}`),
-      tile(String(days), days === 1 ? 'day streak' : 'days streak'),
-      tile(String(t.hints), t.hints === 1 ? 'hint' : 'hints'),
-      tile(String(t.checks), t.checks === 1 ? 'check' : 'checks'),
+      tile(String(streak()), 'day streak'),
+      tile(String(t.hints), word(t.hints, 'hint')),
+      tile(String(t.checks), word(t.checks, 'check')),
       // Where the solving has actually happened, belt by belt.
       el('p', { class: 'stats-spread', text: LEVELS.map((l) => `${beltWord(l)} ${t.byLevel[l] ?? 0}`).join(' · ') }),
     );

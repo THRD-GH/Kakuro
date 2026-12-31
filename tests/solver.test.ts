@@ -82,6 +82,22 @@ test('every explanation reads as a sentence', () => {
   assert.ok(seen.has('hidden-single'));
 });
 
+test('the words of an explanation fit its numbers', () => {
+  const texts = [];
+  for (const id of [{ size: 12, level: 4, number: 1 }, { size: 12, level: 6, number: 7 }] as const) {
+    const solver = new Solver(generatePuzzle(id));
+    for (let step = solver.step(); step; step = solver.step()) texts.push(step.text);
+  }
+  // Every build looks for a word that does not fit its number. The verb after a list it cannot see.
+  for (const text of [
+    'The 28 down needs an 8, and this is the only cell in it that can take one.',
+    'Some combinations for the 17 down add up but cannot be written in, and once those go, 1 and 7 have nowhere left in the run.',
+    'No combination for the 17 down can be dealt out with 5 or 6 in that cell. The rest of the run would have nowhere to go.',
+  ]) {
+    assert.ok(texts.includes(text), text);
+  }
+});
+
 test('a hint from a part-finished board is sound too', () => {
   // Hints are asked for mid-puzzle, from a position the solver did not reach
   // itself. Seed correct-but-partial boards and check the same property.

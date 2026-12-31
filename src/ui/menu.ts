@@ -7,6 +7,7 @@ import { BELTS, belt } from './belt.ts';
 import { buildStamp, el } from '../kit/dom.ts';
 import { helpIcon, settingsIcon, statsIcon } from '../kit/icons.ts';
 import { themeToggle } from '../kit/theme.ts';
+import { resumeWords } from '../kit/unfinished.ts';
 import { openLevelInfo } from './level-info.ts';
 
 export function buildMenu(app: AppContext): HTMLElement {
@@ -80,7 +81,7 @@ export function buildMenu(app: AppContext): HTMLElement {
       const resume = el('button', {
         class: 'resume-open',
         type: 'button',
-        text: parked.length === 1 ? `Resume ${displayPuzzleId(parked[0].id)}` : `${parked.length} unfinished games`,
+        text: resumeWords(parked.map((save) => displayPuzzleId(save.id))),
       });
       resume.addEventListener('click', () => {
         const saves = unfinishedSaves();

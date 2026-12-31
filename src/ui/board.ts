@@ -3,6 +3,7 @@ import type { Game } from '../game/state.ts';
 import type { Settings } from '../game/storage.ts';
 import type { Run } from '../core/types.ts';
 import { el } from '../kit/dom.ts';
+import { list } from '../kit/words.ts';
 
 /*
  * What a cell looks like, in one number, so that a paint can tell at a glance
@@ -316,7 +317,7 @@ function clueLabel(across: number | undefined, down: number | undefined, row: nu
   if (down) parts.push(`${down} down`);
   return parts.length === 0
     ? `row ${row}, column ${column}, blank`
-    : `row ${row}, column ${column}, clue ${parts.join(' and ')}`;
+    : `row ${row}, column ${column}, clue ${list(parts)}`;
 }
 
 function cellLabel(cell: number, size: number, value: number, marks: number, wrong: boolean): string {

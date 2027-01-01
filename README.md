@@ -559,8 +559,10 @@ takes the page away rather than being drawn over.
 That page is the kit's (`tools/kit/page.ts`), shared by the four games, and
 Kakuro's own went with v4. The same script wears the colours the player last
 chose before anything is drawn, where the page used to open in the day colours
-for as long as the module took to arrive, and the rest of the head carries the
-title, the line and the picture a link to the game shows in a chat.
+for as long as the module took to arrive. Scrollbars go with those colours too:
+they used to follow the light or dark setting of the PC, and stood white beside
+a dark page. The rest of the head carries the title, the line and the picture a
+link to the game shows in a chat.
 
 The worker takes the same view of the network. A launch asks it first, so a
 new version lands on the next launch rather than the one after, but it waits

@@ -3,7 +3,7 @@ import type { Step } from '../core/solver.ts';
 import { displayPuzzleId } from '../core/types.ts';
 import type { Puzzle, PuzzleId } from '../core/types.ts';
 import { Game } from '../game/state.ts';
-import type { SavedGame } from '../game/storage.ts';
+import type { SavedGame, Settings } from '../game/storage.ts';
 import {
   MAX_SAVES,
   dropSave,
@@ -55,6 +55,9 @@ import { opensZoomed } from './zoom-fit.ts';
  * finished the puzzle by the time there is a button under it to land on.
  */
 const WIN_PANEL_DELAY_MS = 480;
+
+/** A setting that makes a key want a hold rather than a tap. */
+type HoldSetting = Extract<keyof Settings, `${string}NeedsHold`>;
 
 /**
  * Two presses of the same digit this close together are one gesture, on the
@@ -173,6 +176,8 @@ export class PlayScreen {
   private zoomButton!: HTMLButtonElement;
   private pauseButton!: HTMLButtonElement;
   private tableButton!: HTMLButtonElement;
+  /** The keys that can want a hold: the setting that says so, and what the title has to add to the name. */
+  private guarded: { button: HTMLButtonElement; setting: HoldSetting; what: string }[] = [];
   private paused = false;
   /**
    * Deductions Hint has already made, so that it never makes the same one
@@ -650,23 +655,11 @@ export class PlayScreen {
 
     /*
      * A drawn tool still says what it is — to a screen reader through its
-     * label, and to a pointer through its title, which also says when the key
-     * wants holding rather than tapping, since nothing on the drawing can.
+     * label, and to a pointer through its title, which `titleKeys` has more to
+     * say in.
      */
-    const tool = (
-      group: string,
-      name: string,
-      needsHold: boolean,
-      drawing: SVGSVGElement,
-      what?: string,
-    ): HTMLButtonElement => {
-      const label = needsHold ? `${name} (hold)` : name;
-      const button = el('button', {
-        class: `key ${group}`,
-        type: 'button',
-        'aria-label': name,
-        title: what ? `${label}: ${what}` : label,
-      });
+    const tool = (group: string, name: string, drawing: SVGSVGElement): HTMLButtonElement => {
+      const button = el('button', { class: `key ${group}`, type: 'button', 'aria-label': name, title: name });
       button.append(drawing);
       return button;
     };
@@ -680,6 +673,10 @@ export class PlayScreen {
      * A tap still gets an answer: a toast saying the key wants a long press.
      * Ignored in silence, a guarded key looked as if it was broken.
      *
+     * Whether it is guarded is asked at each press, as in killer-sudoku. It was
+     * settled once, as the puzzle opened, so a switch turned in Settings with a
+     * puzzle open behind it did nothing to the keys until the next one.
+     *
      * `quick` is for the keys that are pressed between digits — Clear, Undo and
      * Redo — whether they want a hold or not, since a hurried finger slides off
      * them as it does off a digit. The aid keys beside them are left as they
@@ -689,9 +686,9 @@ export class PlayScreen {
      */
     const guard = (
       button: HTMLButtonElement,
-      needsHold: boolean,
+      setting: HoldSetting,
       action: () => void,
-      quick = false,
+      { quick = false, what = '' } = {},
     ): void => {
       /*
        * Nothing a guarded tool does belongs in a pause: Marks, Clear, Undo and
@@ -703,12 +700,10 @@ export class PlayScreen {
       const play = (): void => {
         if (!this.paused) action();
       };
-      if (!needsHold) {
-        bindTap(button, { onTap: play, quick });
-        return;
-      }
+      const needsHold = (): boolean => this.app.settings[setting];
       const name = button.getAttribute('aria-label') ?? 'this key';
-      const light = holdLight(button);
+      // The light says that a hold is under way, so a key that wants none has none.
+      const light = holdLight(button, () => (needsHold() ? button : null));
       bindTap(button, {
         onLong: () => {
           light();
@@ -719,14 +714,14 @@ export class PlayScreen {
         // light goes out with the hold, which another thumb coming down ends.
         onTap: () => {
           light();
-          if (!button.disabled) toast(`Hold ${name} to use it.`);
+          if (!needsHold()) play();
+          else if (!button.disabled) toast(`Hold ${name} to use it.`);
         },
         doubleTap: false,
         quick,
       });
+      this.guarded.push({ button, setting, what });
     };
-
-    const { marksNeedsHold, clearNeedsHold, checkNeedsHold, hintNeedsHold, undoNeedsHold } = this.app.settings;
 
     /*
      * The slot the Notes button used to hold. Nothing has to switch modes any
@@ -735,23 +730,24 @@ export class PlayScreen {
      * of players start a hard grid. It wants a hold by default, because a stray
      * tap on it pencilled marks into the whole board.
      */
-    const marks = tool('aid', 'Marks', marksNeedsHold, marksIcon(), 'pencil in what is possible in every cell');
-    guard(marks, marksNeedsHold, () => this.fillMarks());
+    const marks = tool('aid', 'Marks', marksIcon());
+    guard(marks, 'marksNeedsHold', () => this.fillMarks(), { what: 'pencil in what is possible in every cell' });
 
-    const erase = tool('edit', 'Clear', clearNeedsHold, eraseIcon());
-    guard(erase, clearNeedsHold, () => this.eraseCell(), true);
+    const erase = tool('edit', 'Clear', eraseIcon());
+    guard(erase, 'clearNeedsHold', () => this.eraseCell(), { quick: true });
 
-    const check = tool('aid', 'Check', checkNeedsHold, checkIcon());
-    guard(check, checkNeedsHold, () => this.check());
+    const check = tool('aid', 'Check', checkIcon());
+    guard(check, 'checkNeedsHold', () => this.check());
 
-    const hint = tool('aid', 'Hint', hintNeedsHold, hintIcon());
-    guard(hint, hintNeedsHold, () => this.hint());
+    const hint = tool('aid', 'Hint', hintIcon());
+    guard(hint, 'hintNeedsHold', () => this.hint());
 
     // One setting for both, as killer-sudoku has it: a stray Redo unpicks a move as surely as a stray Undo.
-    guard(this.undoButton, undoNeedsHold, () => this.undo(), true);
-    guard(this.redoButton, undoNeedsHold, () => this.redo(), true);
+    guard(this.undoButton, 'undoNeedsHold', () => this.undo(), { quick: true });
+    guard(this.redoButton, 'undoNeedsHold', () => this.redo(), { quick: true });
+    this.titleKeys();
 
-    this.tableButton = tool('session', 'Table', false, tableIcon());
+    this.tableButton = tool('session', 'Table', tableIcon());
     this.tableButton.setAttribute('aria-pressed', 'false');
     /*
      * Quick, like the chips it shows and hides: it is pressed in the same
@@ -814,6 +810,15 @@ export class PlayScreen {
         erase,
       ),
     );
+  }
+
+  /** A title says when its key wants holding rather than tapping, since nothing on the drawing can. */
+  private titleKeys(): void {
+    for (const { button, setting, what } of this.guarded) {
+      const name = button.getAttribute('aria-label') ?? '';
+      const label = this.app.settings[setting] ? `${name} (hold)` : name;
+      button.title = what ? `${label}: ${what}` : label;
+    }
   }
 
   private applyCombosSetting(): void {
@@ -1758,11 +1763,13 @@ export class PlayScreen {
    *
    * The table goes by one of them too. It was left out here, so "Leave the
    * table up" was stored and no table came up, and the next press of the
-   * table key only switched it off again.
+   * table key only switched it off again. The keys that can want a hold ask
+   * for themselves, and only their titles have to be told.
    */
   refreshBoard(): void {
     this.board.useSettings(this.app.settings);
     this.applyCombosSetting();
+    this.titleKeys();
     this.tick();
   }
 

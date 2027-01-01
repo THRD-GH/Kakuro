@@ -177,7 +177,9 @@ them drawn rather than named. Along the top, a table for the combinations, a
 pencil for Marks and a tick for Check; through the middle, zoom, a bulb for
 Hint and pause; along the bottom, undo, redo and a rub-out key for Clear. Four
 colours still say which group a key belongs to before you look at the drawing,
-and each tool's title says whether it wants holding.
+and each tool's title says whether it wants holding. A key looks that up at
+each press, so a switch turned in Settings counts at once in the puzzle behind
+it, and not only in the next one.
 
 **Pause takes the puzzle off the screen**, not just the clock off the wall. A
 stopped clock with the board still readable is a way to study it for free, so

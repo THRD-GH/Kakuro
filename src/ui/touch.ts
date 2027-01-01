@@ -14,8 +14,8 @@ const SLID_PX = 10;
  *
  * On as the finger lands, out as it lifts, leaves the key, or the hold goes off
  * — which the caller says, from the hold itself. `keyOf` says which key an
- * element belongs to, for a control of several keys such as the keypad. Gives
- * back the way to put the light out.
+ * element belongs to, for a control of several keys such as the keypad, or
+ * null for no light at all. Gives back the way to put the light out.
  */
 export function holdLight(
   control: HTMLElement,

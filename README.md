@@ -97,7 +97,9 @@ get double-tapped all the time, and a double-tap that lands on a tool instead
 is the very accident the guard is there for. A tap is not ignored in silence,
 though, which made a guarded button look broken: it brings up a toast saying
 to hold the button. When Check or Hint is guarded, `C` or `H`
-without `Shift` says what it needs in the same way.
+without `Shift` says what it needs in the same way. The button, its letter
+and the row in Settings are the kit's `holds.ts`, the same in every game
+that has such keys.
 
 What a press means — a tap, a double tap, a hold — is the kit's `taps.ts`, and
 the nine digits are one control there rather than nine. Bound one by one, a
@@ -109,8 +111,8 @@ does nothing. A double tap, or a digit pressed twice on the keyboard, takes its
 own two taps back before forcing the answer in, so that the gesture stands in
 Undo as the one move it was — the kit delivers both taps and then the double,
 where this game used to swallow the second. The light under a key that is being
-held is this game's own, in `src/ui/touch.ts` with the mouse drag that pans a
-zoomed board, since no other game has either.
+held comes from there too. Only the mouse drag that pans a zoomed board is this
+game's own, in `src/ui/touch.ts`, since no other game drags its board about.
 
 **Back goes back one thing at a time.** A panel open in a puzzle closes first,
 then the puzzle hands over to the main page, and only from the main page does
@@ -1118,18 +1120,18 @@ nobody stays on.
   measurement scripts the level bands were set from
 - `src/kit/` and `tools/kit/` — what the DanDoku games share, taken from
   [dandoku-kit](https://github.com/THRD-GH/dandoku-kit) at the version in
-  `kit.lock.json`: the page and its safety net, what a finger does, which digit a
-  key is, panels and short messages, the Back button, making puzzles in a
-  worker, what is stored and its backups, the days behind the streak, keeping a
-  panel clear of the cells it speaks of, the page helpers, the grammar of a
-  sentence with a number or a list in it, the icons, the button for the theme,
-  the rows of Settings, the list of unfinished games and what is said of them,
-  the new-version notice and the check for one, the screen lock, the backgrounds
-  and the fireworks for the browser, the service worker, the page's head, the app
-  icons and the build stamp for the build. Changed there and taken again, never
-  edited here; every build checks these files against the lock and stops if one
-  has moved, or if a sentence of the game's own chooses between one and many by
-  hand
+  `kit.lock.json`: the page and its safety net, what a finger does, the keys
+  that can want a hold, which digit a key is, panels and short messages, the
+  Back button, making puzzles in a worker, what is stored and its backups, the
+  days behind the streak, keeping a panel clear of the cells it speaks of, the
+  page helpers, the grammar of a sentence with a number or a list in it, the
+  icons, the button for the theme, the rows of Settings, the list of unfinished
+  games and what is said of them, the new-version notice and the check for one,
+  the screen lock, the backgrounds and the fireworks for the browser, the
+  service worker, the page's head, the app icons and the build stamp for the
+  build. Changed there and taken again, never edited here; every build checks
+  these files against the lock and stops if one has moved, or if a sentence of
+  the game's own chooses between one and many by hand
 
 A save is filed under its printed id, and that id has been through three
 formats: `level-Nnumber`, then with the board size in front of it, then with

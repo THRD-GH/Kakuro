@@ -5,7 +5,6 @@ import type { Run } from '../core/types.ts';
 import type { Game } from '../game/state.ts';
 import { clear, el } from '../kit/dom.ts';
 import { bindTap } from '../kit/taps.ts';
-import { holdLight } from './touch.ts';
 
 /**
  * The combination bar: what can still go in the cell you are on.
@@ -278,11 +277,9 @@ export class CombosBar {
        * `bindTap` drops the tap, and a hold that has wandered to another chip
        * does nothing.
        */
-      const light = holdLight(chip);
       bindTap(chip, {
         onTap: () => this.onPencil(run, mask),
         onLong: () => {
-          light();
           // Read again rather than closing over the set: a digit written into
           // the run while the finger was down means these marks are a fresh
           // page, and the one being held belongs on that page, not the old one.
@@ -296,6 +293,7 @@ export class CombosBar {
         // combination that fits off the table.
         doubleTap: false,
         quick: true,
+        light: true,
       });
       list.append(chip);
     }

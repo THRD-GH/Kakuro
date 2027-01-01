@@ -1,5 +1,6 @@
 import type { Settings } from '../game/storage.ts';
 import { POOL_SIZES, exportBackup, importBackup, saveSettings } from '../game/storage.ts';
+import { holdRow } from '../kit/holds.ts';
 import { backgroundRow, buttons, choice, dataRow, sections, settingRow, switchRow, updateRow } from '../kit/settings.ts';
 import { THEMES } from '../kit/theme.ts';
 import type { AppContext } from './app-context.ts';
@@ -68,17 +69,17 @@ export function openSettings(app: AppContext): void {
       toggle('allowSingleMark', 'Allow single pencil marks', 'A single digit you tap in stays a pencil mark.'),
       toggle('autoRemoveMarks', 'Tidy pencil marks', 'Holding a digit in as the answer removes it from the cells it rules out.'),
       toggle('instantCheck', 'Flag broken runs at once', 'A repeat or an overshoot, without waiting for Check.'),
-      settingRow(
-        'Needs a hold',
-        'So a stray tap does nothing.',
+      holdRow(
+        settings,
         // Clear leads because it is the one that takes work away.
-        several(
+        [
           ['clearNeedsHold', 'Clear'],
           ['checkNeedsHold', 'Check'],
           ['hintNeedsHold', 'Hint'],
           ['undoNeedsHold', 'Undo'],
           ['marksNeedsHold', 'Marks'],
-        ),
+        ],
+        () => saveSettings(settings),
       ),
       dataRow({
         app: 'kakuro',

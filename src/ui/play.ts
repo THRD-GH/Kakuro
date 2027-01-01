@@ -1753,8 +1753,16 @@ export class PlayScreen {
     this.app.goMenu();
   }
 
+  /**
+   * A switch in Settings was pressed with this puzzle open behind the panel.
+   *
+   * The table goes by one of them too. It was left out here, so "Leave the
+   * table up" was stored and no table came up, and the next press of the
+   * table key only switched it off again.
+   */
   refreshBoard(): void {
     this.board.useSettings(this.app.settings);
+    this.applyCombosSetting();
     this.tick();
   }
 

@@ -1,12 +1,9 @@
 import { bit, onlyDigit, popcount } from '../core/bits.ts';
 import { indexRuns } from '../core/types.ts';
 import type { Puzzle, PuzzleId, Run, RunIndex } from '../core/types.ts';
+import { Steps } from '../kit/steps.ts';
+import type { Step, StoredSteps } from '../kit/steps.ts';
 import { saveFitsPuzzle, type SavedGame } from './storage.ts';
-
-interface Snapshot {
-  values: number[];
-  marks: number[];
-}
 
 /**
  * One puzzle being played: what has been written in, what has been pencilled,
@@ -25,33 +22,25 @@ export class Game {
 
   values: number[];
   marks: number[];
-  elapsedMs: number;
-  hints: number;
-  checks: number;
+  elapsedMs = 0;
+  hints = 0;
+  checks = 0;
 
   /** Cells Check has flagged as wrong, until they are edited. */
   flagged = new Set<number>();
 
-  private past: Snapshot[] = [];
-  private future: Snapshot[] = [];
+  /** Every move made on this board, for Undo and Redo. They are stored with the game. */
+  private steps: Steps;
   private runningSince: number | null = null;
 
   constructor(id: PuzzleId, puzzle: Puzzle, save?: SavedGame | null) {
     this.id = id;
     this.puzzle = puzzle;
     this.index = indexRuns(puzzle);
-    const cells = puzzle.size * puzzle.size;
-    const usable = saveFitsPuzzle(save ?? null, puzzle);
-    this.values = usable ? usable.values.slice() : new Array<number>(cells).fill(0);
-    this.marks = usable ? usable.marks.slice() : new Array<number>(cells).fill(0);
-    this.elapsedMs = usable ? usable.elapsedMs : 0;
-    this.hints = usable ? usable.hints : 0;
-    this.checks = usable ? usable.checks : 0;
-    if (usable?.flagged) {
-      for (const cell of usable.flagged) {
-        if (this.values[cell] && this.values[cell] !== puzzle.solution[cell]) this.flagged.add(cell);
-      }
-    }
+    this.values = puzzle.solution.map(() => 0);
+    this.marks = puzzle.solution.map(() => 0);
+    this.steps = new Steps(this, 9);
+    if (save) this.adopt(save);
   }
 
   // ----------------------------------------------------------------- the grid
@@ -101,28 +90,33 @@ export class Game {
 
   // ------------------------------------------------------------------- edits
 
-  private remember(): void {
-    this.past.push({ values: this.values.slice(), marks: this.marks.slice() });
-    if (this.past.length > 500) this.past.shift();
-    this.future.length = 0;
+  /**
+   * Put something else into a cell, as one move for Undo, however many cells
+   * it reaches. What changes nothing is no move. What Check said about the
+   * cell is about what was in it, so that goes.
+   */
+  private enter(cell: number, change: () => void): void {
+    if (this.steps.take(change)) this.flagged.delete(cell);
+  }
+
+  /** Strike a digit just written in off the marks in the rest of both its runs. */
+  private strike(cell: number, digit: number): void {
+    for (const run of [this.acrossRun(cell), this.downRun(cell)]) {
+      for (const other of run?.cells ?? []) {
+        if (other !== cell) this.marks[other] &= ~bit(digit);
+      }
+    }
   }
 
   /** Write a digit in. Passing 0 rubs the answer out and leaves the marks. */
   write(cell: number, digit: number, autoRemoveMarks: boolean): void {
     if (this.isClue(cell) || this.values[cell] === digit) return;
-    this.remember();
-    this.values[cell] = digit;
-    this.flagged.delete(cell);
-    if (digit) this.marks[cell] &= ~bit(digit);
-
-    if (digit && autoRemoveMarks) {
-      for (const run of [this.acrossRun(cell), this.downRun(cell)]) {
-        if (!run) continue;
-        for (const other of run.cells) {
-          if (other !== cell) this.marks[other] &= ~bit(digit);
-        }
-      }
-    }
+    this.enter(cell, () => {
+      this.values[cell] = digit;
+      if (!digit) return;
+      this.marks[cell] &= ~bit(digit);
+      if (autoRemoveMarks) this.strike(cell, digit);
+    });
   }
 
   /**
@@ -138,86 +132,76 @@ export class Game {
    */
   tapDigit(cell: number, digit: number, allowSingleMark: boolean): void {
     if (this.isClue(cell)) return;
-    this.remember();
-    const b = bit(digit);
+    this.enter(cell, () => {
+      const b = bit(digit);
 
-    if (this.values[cell] !== 0) {
-      // Tapping the digit that is already there is how it comes out again.
-      if (this.values[cell] === digit && !allowSingleMark) {
+      if (this.values[cell] !== 0) {
+        // Tapping the digit that is already there is how it comes out again.
+        if (this.values[cell] === digit && !allowSingleMark) {
+          this.values[cell] = 0;
+          return;
+        }
+        // Otherwise the answer demotes into the mark set and the new digit
+        // joins it — one digit meant an answer, two mean candidates.
+        this.marks[cell] = bit(this.values[cell]);
         this.values[cell] = 0;
-        this.flagged.delete(cell);
-        return;
       }
-      // Otherwise the answer demotes into the mark set and the new digit
-      // joins it — one digit meant an answer, two mean candidates.
-      this.marks[cell] = bit(this.values[cell]);
-      this.values[cell] = 0;
-      this.flagged.delete(cell);
-    }
 
-    // Whether this tap took a digit out of the cell rather than putting one in.
-    const removing = (this.marks[cell] & b) !== 0;
-    this.marks[cell] ^= b;
+      // Whether this tap took a digit out of the cell rather than putting one in.
+      const removing = (this.marks[cell] & b) !== 0;
+      this.marks[cell] ^= b;
 
-    /*
-     * Crossing candidates off until one survives has answered the cell, so it
-     * resolves however the cell was being used. Putting a lone digit in is a
-     * different act, and that is the one the setting governs.
-     *
-     * No tidying of the runs here, deliberately: a tap is easy to make by
-     * accident, and it should never strike marks off elsewhere on the board.
-     * Forcing an answer is the deliberate version, and that one does.
-     */
-    if (popcount(this.marks[cell]) === 1 && (removing || !allowSingleMark)) {
-      this.values[cell] = onlyDigit(this.marks[cell]);
-      this.marks[cell] = 0;
-    }
+      /*
+       * Crossing candidates off until one survives has answered the cell, so it
+       * resolves however the cell was being used. Putting a lone digit in is a
+       * different act, and that is the one the setting governs.
+       *
+       * No tidying of the runs here, deliberately: a tap is easy to make by
+       * accident, and it should never strike marks off elsewhere on the board.
+       * Forcing an answer is the deliberate version, and that one does.
+       */
+      if (popcount(this.marks[cell]) === 1 && (removing || !allowSingleMark)) {
+        this.values[cell] = onlyDigit(this.marks[cell]);
+        this.marks[cell] = 0;
+      }
+    });
   }
 
   /** Long-click or double-click: this digit is the answer, the marks go. */
   forceDigit(cell: number, digit: number, autoRemoveMarks: boolean): void {
     if (this.isClue(cell)) return;
-    this.remember();
-    this.values[cell] = digit;
-    this.marks[cell] = 0;
-    this.flagged.delete(cell);
-    if (!autoRemoveMarks) return;
-    for (const run of [this.acrossRun(cell), this.downRun(cell)]) {
-      if (!run) continue;
-      for (const other of run.cells) {
-        if (other !== cell) this.marks[other] &= ~bit(digit);
-      }
-    }
+    this.enter(cell, () => {
+      this.values[cell] = digit;
+      this.marks[cell] = 0;
+      if (autoRemoveMarks) this.strike(cell, digit);
+    });
   }
 
   toggleMark(cell: number, digit: number): void {
     if (this.isClue(cell) || this.values[cell]) return;
-    this.remember();
-    this.marks[cell] ^= bit(digit);
+    this.enter(cell, () => (this.marks[cell] ^= bit(digit)));
   }
 
   /** Pencil one combination into a run's empty cells, as the table's Pencil in does. */
   pencilInto(cells: number[], mask: number): void {
-    const targets = cells.filter((cell) => !this.isClue(cell) && !this.values[cell]);
-    if (targets.length === 0) return;
-    this.remember();
-    for (const cell of targets) this.marks[cell] = mask;
+    this.steps.take(() => {
+      for (const cell of cells) if (!this.isClue(cell) && !this.values[cell]) this.marks[cell] = mask;
+    });
   }
 
   /** Rub several pencil marks out at once — what a hint's Apply does. */
   rubOut(removals: [number, number][]): void {
-    if (!removals.some(([cell, mask]) => this.marks[cell] & mask)) return;
-    this.remember();
-    for (const [cell, mask] of removals) this.marks[cell] &= ~mask;
+    this.steps.take(() => {
+      for (const [cell, mask] of removals) this.marks[cell] &= ~mask;
+    });
   }
 
   erase(cell: number): void {
     if (this.isClue(cell)) return;
-    if (!this.values[cell] && !this.marks[cell]) return;
-    this.remember();
-    this.values[cell] = 0;
-    this.marks[cell] = 0;
-    this.flagged.delete(cell);
+    this.enter(cell, () => {
+      this.values[cell] = 0;
+      this.marks[cell] = 0;
+    });
   }
 
   /**
@@ -237,18 +221,13 @@ export class Game {
    * the rules' answer is written in and the mistaken marks go.
    */
   fillMarks(candidates: (cell: number) => number): boolean {
-    let changed = false;
-    for (let cell = 0; cell < this.values.length; cell++) {
-      if (this.isClue(cell) || this.values[cell]) continue;
-      const allowed = candidates(cell);
-      const held = this.marks[cell];
-      const next = held === 0 || (held & allowed) === 0 ? allowed : held & allowed;
-      if (held === next) continue;
-      if (!changed) this.remember();
-      changed = true;
-      this.marks[cell] = next;
-    }
-    return changed;
+    return this.steps.take(() => {
+      for (let cell = 0; cell < this.values.length; cell++) {
+        if (this.isClue(cell) || this.values[cell]) continue;
+        const allowed = candidates(cell);
+        this.marks[cell] = this.marks[cell] & allowed || allowed;
+      }
+    });
   }
 
   /**
@@ -265,8 +244,7 @@ export class Game {
     this.values.fill(0);
     this.marks.fill(0);
     this.flagged.clear();
-    this.past.length = 0;
-    this.future.length = 0;
+    this.steps = new Steps(this, 9);
     this.hints = 0;
     this.checks = 0;
   }
@@ -291,53 +269,88 @@ export class Game {
   }
 
   /**
-   * Take in a game written by another copy of this page: the board, its marks,
-   * its clock and its tally, with the undo stack dropped, which is what Resume
-   * hands over. A game that is running keeps running, a paused one stays
-   * paused, and nothing is written back from here.
+   * Take in a stored game: the board, its marks, its clock, its tally and the
+   * moves that led there. That is how a puzzle is opened again, and how a page
+   * that is open takes in what another copy of it has written. A game that is
+   * running keeps running, a paused one stays paused, and nothing is written
+   * back from here.
    */
   adopt(save: SavedGame): void {
     const usable = saveFitsPuzzle(save, this.puzzle);
     if (!usable) return;
-    this.values = usable.values.slice();
-    this.marks = usable.marks.slice();
+    // A clue square holds nothing, whatever a damaged file says.
+    const played = (row: number[]): number[] => row.map((n, cell) => (this.isClue(cell) ? 0 : n));
+    this.values = played(usable.values);
+    this.marks = played(usable.marks);
     this.hints = usable.hints;
     this.checks = usable.checks;
     this.flagged.clear();
     for (const cell of usable.flagged ?? []) {
       if (this.values[cell] && this.values[cell] !== this.puzzle.solution[cell]) this.flagged.add(cell);
     }
-    this.past.length = 0;
-    this.future.length = 0;
+    this.steps = this.stepsOf(usable);
     this.setClock(usable.elapsedMs);
   }
 
+  /**
+   * The moves that were stored with a game, if there are any. Steps leaves out
+   * what cannot be right, but it does not know which squares are clues, and a
+   * damaged file must not write a digit into one.
+   */
+  private stepsOf({ past, future }: StoredSteps): Steps {
+    const onAClue = (steps: Step[] | undefined): boolean =>
+      Array.isArray(steps) &&
+      steps.some((step) => Array.isArray(step) && step.some((cell, i) => i % 3 === 0 && this.isClue(cell)));
+    return new Steps(this, 9, {
+      past: onAClue(past) ? [] : past,
+      future: onAClue(future) ? [] : future,
+    });
+  }
+
   undo(): boolean {
-    const previous = this.past.pop();
-    if (!previous) return false;
-    this.future.push({ values: this.values.slice(), marks: this.marks.slice() });
-    this.values = previous.values;
-    this.marks = previous.marks;
-    this.flagged.clear();
-    return true;
+    return this.stepped(this.steps.undo());
   }
 
   redo(): boolean {
-    const next = this.future.pop();
-    if (!next) return false;
-    this.past.push({ values: this.values.slice(), marks: this.marks.slice() });
-    this.values = next.values;
-    this.marks = next.marks;
-    this.flagged.clear();
-    return true;
+    return this.stepped(this.steps.redo());
+  }
+
+  /** What Check has found stays marked in the cells that the move left alone. */
+  private stepped(cells: number[] | null): boolean {
+    for (const cell of cells ?? []) this.flagged.delete(cell);
+    return cells !== null;
+  }
+
+  /**
+   * Take back the two taps of a double tap, for good. The gesture is one move,
+   * and its taps are none of their own: left to Redo, they would stand there
+   * whenever the digit was the answer already and forcing it changed nothing.
+   */
+  takeBack(taps: number): void {
+    for (let i = 0; i < taps; i++) this.undo();
+    this.steps = new Steps(this, 9, { past: this.steps.stored.past });
   }
 
   get canUndo(): boolean {
-    return this.past.length > 0;
+    return this.steps.canUndo;
   }
 
   get canRedo(): boolean {
-    return this.future.length > 0;
+    return this.steps.canRedo;
+  }
+
+  /**
+   * How many moves lead back to the last board with nothing wrong on it. None
+   * if nothing is wrong now, or if the mistake is older than the moves that are
+   * known, in a game stored before they were.
+   */
+  get sinceWrong(): number {
+    return this.steps.sinceWrong(this.puzzle.solution);
+  }
+
+  /** Back to that board. Redo leads forward again, move by move. */
+  rewind(): void {
+    for (let left = this.sinceWrong; left > 0; left--) this.undo();
   }
 
   // ------------------------------------------------------------------ status
@@ -372,15 +385,6 @@ export class Game {
       if (!this.isClue(cell) && !this.values[cell]) out.push(cell);
     }
     return out;
-  }
-
-  /**
-   * Nothing written, nothing pencilled, nothing spent: a puzzle that was
-   * opened and looked at. One of these is not worth a place among the
-   * unfinished games.
-   */
-  get untouched(): boolean {
-    return !this.values.some(Boolean) && !this.marks.some(Boolean) && this.hints === 0 && this.checks === 0;
   }
 
   get complete(): boolean {
@@ -418,6 +422,7 @@ export class Game {
       puzzle: this.puzzle,
       values: this.values.slice(),
       marks: this.marks.slice(),
+      ...this.steps.stored,
       elapsedMs: this.time,
       hints: this.hints,
       checks: this.checks,

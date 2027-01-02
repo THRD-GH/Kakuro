@@ -43,6 +43,7 @@ import { holdKey, holdLetter } from '../kit/holds.ts';
 import type { HoldKey } from '../kit/holds.ts';
 import { closeTopOverlay } from '../kit/panels.ts';
 import { digitKey } from '../kit/keys.ts';
+import { offerRewind } from '../kit/rewind.ts';
 import { bindTap } from '../kit/taps.ts';
 import { bindPan } from './touch.ts';
 import { confirmPanel, openOverlay, toast } from './overlay.ts';
@@ -884,7 +885,7 @@ export class PlayScreen {
     // Only the last pair can be a double tap, and a puzzle runs to hundreds of taps.
     if (this.recentTaps.length > 4) this.recentTaps.shift();
     this.game.tapDigit(cell, digit, this.app.settings.allowSingleMark);
-    this.afterEdit();
+    this.afterEdit(true);
   }
 
   /**
@@ -904,8 +905,7 @@ export class PlayScreen {
     // Its own two taps are not there to take back, so it was no gesture: leave
     // the tap the tap it was.
     if (back === 0) return;
-    for (let i = 0; i < back; i++) this.game.undo();
-    this.recentTaps.length = 0;
+    this.game.takeBack(back);
     this.force(digit);
   }
 
@@ -938,7 +938,10 @@ export class PlayScreen {
     this.afterEdit();
   }
 
-  private afterEdit(): void {
+  private afterEdit(tapped = false): void {
+    // The taps before anything else are no longer the last moves, so a double
+    // tap has none of them to take back.
+    if (!tapped) this.recentTaps.length = 0;
     this.hintOpen = false;
     this.offered.clear();
     /*
@@ -1122,7 +1125,30 @@ export class PlayScreen {
     for (const cell of wrong) this.game.flagged.add(cell);
     this.board.paint();
     this.queueSave();
-    toast(`${many(wrong.length, 'wrong digit')} marked.`);
+    this.offerRewind(many(wrong.length, 'wrong digit'), wrong);
+  }
+
+  /** From the menu, for a player who suspects a mistake. Where it is only Check says. */
+  private rewind(): void {
+    if (this.game.wrongCells().length > 0) this.offerRewind('Rewind', []);
+    else toast('Nothing wrong on the board.');
+  }
+
+  /**
+   * The way back to before a mistake. Whatever was worked out from a wrong
+   * digit is in doubt as well, and with Undo alone the player has to guess how
+   * far back that goes. The question stands over the keys, off the digits that
+   * have just been marked.
+   */
+  private offerRewind(title: string, marked: number[]): void {
+    const board = this.node.querySelector<HTMLElement>('.board-area');
+    const buttons = this.node.querySelector<HTMLElement>('.controls');
+    if (!board || !buttons) return;
+    const rewind = (): void => {
+      this.game.rewind();
+      this.afterEdit();
+    };
+    offerRewind(title, this.game.sinceWrong, rewind, { board, buttons, spots: this.board.inSight(marked), widest: 512 });
   }
 
   /**
@@ -1374,8 +1400,9 @@ export class PlayScreen {
      */
     this.board.paint();
     this.combos.refresh();
-    this.undoButton.disabled = !this.game.canUndo;
-    this.redoButton.disabled = !this.game.canRedo;
+    // There are moves to take back, but not on a finished board.
+    this.undoButton.disabled = true;
+    this.redoButton.disabled = true;
     this.applyCombosSetting();
   }
 
@@ -1498,6 +1525,7 @@ export class PlayScreen {
 
     body.append(
       item('Fill in all pencil marks', 'Every candidate the clues still allow', () => this.fillMarks()),
+      item('Rewind', 'Back to before a mistake, if there is one', () => this.rewind()),
       item('Share this puzzle', 'A link that opens this exact grid', () => this.share()),
       item('Restart', 'Empty the grid and start again', () =>
         confirmPanel(

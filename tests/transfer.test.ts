@@ -48,6 +48,7 @@ function aDeviceWithGames(): void {
     puzzle,
     values: new Array(81).fill(0),
     marks: new Array(81).fill(0),
+    past: [[10, 0, 0]],
     elapsedMs: 12_000,
     hints: 0,
     checks: 0,
@@ -64,7 +65,7 @@ test('everything a device holds rides in the link and comes back whole', async (
   const back = (await unpackGames(payload)) as {
     app: string;
     history: Record<string, unknown>;
-    saves: unknown[];
+    saves: { past: number[][] }[];
     settings: { theme: string };
   };
 
@@ -72,6 +73,7 @@ test('everything a device holds rides in the link and comes back whole', async (
   assert.equal(back.settings.theme, 'night');
   assert.equal(Object.keys(back.history).length, 1);
   assert.equal(back.saves.length, 1);
+  assert.deepEqual(back.saves[0].past, [[10, 0, 0]]);
 });
 
 test('the games are squeezed, so a full device still fits in an address', async () => {

@@ -110,9 +110,12 @@ lifted, as in the other three games, while a key held and then moved off still
 does nothing. A double tap, or a digit pressed twice on the keyboard, takes its
 own two taps back before forcing the answer in, so that the gesture stands in
 Undo as the one move it was — the kit delivers both taps and then the double,
-where this game used to swallow the second. The light under a key that is being
-held comes from there too. Only the mouse drag that pans a zoomed board is this
-game's own, in `src/ui/touch.ts`, since no other game drags its board about.
+where this game used to swallow the second. Nothing of the two taps is left in
+Redo either. They used to stand there after a double tap on the digit that was
+the answer already, which changes nothing, and Redo then took the digit out. The
+light under a key that is being held comes from the kit too. Only the mouse drag
+that pans a zoomed board is this game's own, in `src/ui/touch.ts`, since no other
+game drags its board about.
 
 **Back goes back one thing at a time.** A panel open in a puzzle closes first,
 then the puzzle hands over to the main page, and only from the main page does
@@ -209,6 +212,19 @@ device taking the games over in a link all arrive without it, and all of them
 play on with the column on the right. **Undo**, in the Needs a hold row under Game, guards Undo
 and Redo together, as killer-sudoku does — a stray Redo unpicks a move as
 surely as a stray Undo — and like Clear and Marks it leaves `Z` and `Y` alone.
+
+**Undo goes back to the empty grid**, however many moves ago that was and however
+often the puzzle has been closed since. The moves used to be kept only as long as
+the page was open, 500 at most, so a reload or a new version took them all away
+and left Undo grey over a half-played grid. They are stored with the game now,
+without a limit, and of each move only the cells that it changed, so a thousand
+of them take about 12 kB. With twelve games of the largest board stored and a
+thousand moves in each, writing them takes about 9 ms on a PC where it took 3,
+once in 0.8 seconds at most and never as part of a press. A game stored before
+that has no moves, and Undo ends where it was left. Restart begins again with none.
+A backup is a file that anybody can edit, so moves that cannot be right are left
+out; the kit's `steps.ts`, which keeps them, knows the size of the board but not
+which squares are clues, so the game itself refuses moves that would write into one.
 
 It came to that the long way round. Two matching blocks of *words* came first,
 and the words had to shrink to twelve pixels to fit a key that size. The sudoku
@@ -387,6 +403,15 @@ unique answer and is counted against the puzzle, so it is held rather than
 tapped by default. Hint is a tap unless you turn hold on in Settings.
 **Instant check** (off by default) flags a digit that already repeats in a run
 or overshoots a clue — it never looks up the answer.
+
+When Check has found something it offers **Rewind**: back to the last position
+where everything was still right. Whatever was worked out from a wrong digit is in
+doubt as well, and with Undo alone the player had to guess how far back that went.
+Redo leads forward again, move by move. The question is the kit's `rewind.ts`, the
+same as in the other games. It stands over the keys, which wait behind it, and keeps
+off the digits that have just been marked. In one of 13 windows it was tried in it
+could not: at 320 by 568, with mistakes at both ends of the board, it lay on one of
+them. The puzzle menu has Rewind as well, and says there when nothing is wrong.
 
 The note itself keeps off the cells it tints, and off the cell it offers to
 write a digit into. Beside the board there is a column it can stand in without
@@ -612,8 +637,9 @@ link so that a refresh cannot bring the same games in twice, and takes them in:
 straight away on a device with nothing on it, and after asking on one with
 games of its own, since what arrives replaces what is there. A link pasted into
 a tab already at that address changes only the fragment, which is no fresh
-start, so that is watched for too. A full device packs to a few thousand
-characters; the day one does not, it says so and sends you to the file.
+start, so that is watched for too. Twelve games of the largest board with a
+thousand moves in each pack to about 100,000 characters, which is half of what a
+link may have; the day a device holds more, it says so and sends you to the file.
 
 Games that arrive in a link are **added** to what is on the device rather
 than put in its place. Import replaces, which is the right answer for a file
@@ -647,7 +673,7 @@ do whenever its own board was empty: a second copy with the puzzle merely open,
 closed an hour later, took the whole game with it. A copy shown again, or one
 that hears another copy write, reads the stored game before anything can be done
 in it. The same position brings the clock alone; a different one brings the
-board, its marks, its time, its hints and its checks, as Resume does; a change
+board, its marks, its moves, its time, its hints and its checks, as Resume does; a change
 of its own not yet written wins instead and is written; and a finished board
 takes nothing in and writes nothing. The list of puzzles is never written as a
 whole from memory, which is what used to lose a puzzle solved in one copy the
@@ -1135,6 +1161,7 @@ nobody stays on.
   that can want a hold, which digit a key is, panels and short messages, the
   Back button, making puzzles in a worker, what is stored and its backups, the
   days behind the streak, keeping a panel clear of the cells it speaks of, the
+  moves behind Undo and the way back to before a mistake, the
   page helpers, the grammar of a sentence with a number or a list in it, the
   icons, the button for the theme, the rows of Settings, the list of unfinished
   games and what is said of them, the new-version notice and the check for one,

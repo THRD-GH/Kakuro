@@ -2,6 +2,7 @@ import { GENERATOR_VERSION } from '../core/generator.ts';
 import type { Puzzle, PuzzleId, Size } from '../core/types.ts';
 import { formatPuzzleId, isSize, parsePuzzleId } from '../core/types.ts';
 import { daysWith } from '../kit/days.ts';
+import type { StoredSteps } from '../kit/steps.ts';
 import { read, write } from '../kit/stored.ts';
 import type { ThemeSettings } from '../kit/theme.ts';
 
@@ -139,7 +140,8 @@ export interface PuzzleRecord {
 
 export type History = Record<string, PuzzleRecord>;
 
-export interface SavedGame {
+/** With the moves made and those taken back. In a game stored before they were kept, Undo ends where it was left. */
+export interface SavedGame extends StoredSteps {
   id: PuzzleId;
   puzzle: Puzzle;
   values: number[];

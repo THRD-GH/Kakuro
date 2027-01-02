@@ -1,7 +1,7 @@
 {
   "kit": "https://github.com/THRD-GH/dandoku-kit",
-  "version": "v15",
-  "commit": "87ad59367c18a8d5c4f19b9e4304818ff5d9cd1b",
+  "version": "v16",
+  "commit": "85b57e48a6868cd2b44d95313296002108403e13",
   "files": {
     "build/app-icons.ts": "941a9250b08b12fc442f54d597976d5b7c28ae8c8c05e3c643367066c1045498",
     "build/kit.ts": "477797e049ef6a44571114dbfbc901675545338925e1d02e2f7db4e0b4257fc5",
@@ -21,7 +21,9 @@
     "web/page.ts": "1b6b90dfe91d9c1f1d0b49fe09c6a8c190eb7af2cb0817ca5582c907c070265a",
     "web/panels.ts": "914e1649da0056af855e1a6bb6a532f77e504ec682b113d2bcfa0df64b0e4eb8",
     "web/parts.css": "b60cf0348d2ff1da07f2090342eafbc64dbfa1b38ee6b0c57f947889040bde83",
+    "web/rewind.ts": "27c77b611dffbd099168107a471de400c63a13266eaefb20e11b6a2e6ffe8681",
     "web/settings.ts": "672d28ae7f8f58bb4411552ff2b3c21188b3b52b44b7d126a00705e34d296014",
+    "web/steps.ts": "0abc2f22d956dfd689fb3599a098b631bbc22b43da42cee98aa0f85929466464",
     "web/stored.ts": "40b53df7150e555864dce207a8e5bdffa702706d62a181e3892b3d4a03febf7a",
     "web/taps.ts": "38366431442b8246f33dba8ae960cb567e2dde4dcb5d9b364bf08fb888938243",
     "web/theme.ts": "9ad79a57d8fa954c9ff0b9e7e3b2ce8adcdcbbbd2a354a0d9d9cc46d2de82012",

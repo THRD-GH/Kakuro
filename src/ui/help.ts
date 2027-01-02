@@ -30,6 +30,7 @@ export function openHelp(): void {
       'Hold a digit, or double-tap it, to say straight out that it is the answer. Only that strikes the digit off the marks in the rest of both runs; a plain tap never changes anything outside its own cell.',
       'Hold Marks to pencil in what is possible in every cell at once: the digits not already in one of its runs that could still make that run add up. Narrowing them down from there is the puzzle, so it stops at what the rules allow, and it never widens a cell you have already narrowed yourself. Hold Clear to empty the cell.',
       'The tools beside the digits are drawn. Along the top: a table for the combinations, a pencil for Marks and a tick for Check. Through the middle: zoom, a bulb for Hint, and pause. Along the bottom: undo, redo and the rub-out key for Clear.',
+      'Undo takes back your last move, then the one before it, and so on to the empty grid. Your moves are kept when you close the puzzle. Redo brings back what Undo or Rewind has taken back, until you enter something new.',
       'Pause stops the clock and takes the puzzle off the screen with it: the board, the table and any hint on it. The keys do nothing until you start again. Pause is for stepping away from the puzzle.',
       'The moon at the end of the bar swaps between day and night without leaving the puzzle. Settings has the third theme, high contrast, and the moon swaps against that one instead once it has been chosen.',
       'Keyboard: arrows move, 1 to 9 toggle, Shift and a digit, or a quick double press of it, forces, Delete or Backspace clears, M fills the marks, Z undoes and Y redoes. When Check or Hint is set to need a hold, the keyboard uses Shift with C or H. Clear and Marks are never guarded on a keyboard, where a key press is deliberate and either one undoes anyway.',
@@ -42,7 +43,8 @@ export function openHelp(): void {
       'A run that can no longer come to its clue says which way it has gone: over by 3, or under by 3, counting the least and the most the empty cells could still hold. A full run that adds up says complete, and a run whose sums still work but whose digits the board will not take says nothing fits.',
     ]),
     section('Check and hint', [
-      'Check marks digits that disagree with the unique answer. It is counted against the puzzle, so it is held rather than tapped by default. Instant check is different: it only flags a digit that already repeats in a run or overshoots a clue, and never consults the answer.',
+      'Check marks digits that disagree with the unique answer, and offers Rewind: back to the last position where everything was still right. Rewind is in the puzzle menu as well. Check is counted against the puzzle, so it is held rather than tapped by default.',
+      'Instant check is different: it only flags a digit that already repeats in a run or overshoots a clue, and never consults the answer.',
       'Hint names the technique that cracks the position, says why it works and tints the cells it is talking about. It only writes the digit in if you ask it to. Hint is a tap by default; hold can be turned on in Settings.',
       'A clue goes quiet when its run is full and adds up, and turns red when it is full and does not. That is arithmetic you can do yourself, so it gives nothing away.',
     ]),

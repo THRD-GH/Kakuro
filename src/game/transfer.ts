@@ -68,10 +68,11 @@ const SENT = 'sent';
 
 /**
  * A link long enough to be refused somewhere between the share sheet and the
- * address bar. Nothing a player can hold comes close: a full history and a
- * dozen part-finished grids squeeze to a few tens of thousands of characters.
- * It is here so that the day something does, it says so instead of opening an
- * address that was quietly cut in half.
+ * address bar. Nobody is likely to hold that much: a dozen part-finished grids
+ * of the largest size squeeze to half of it with a thousand moves in each, and
+ * it takes about 2,700 in every one of them to fill it. It is here so that the
+ * day something does, it says so instead of opening an address that was
+ * quietly cut in half.
  */
 const MAX_LINK = 200_000;
 

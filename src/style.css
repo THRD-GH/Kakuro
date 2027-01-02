@@ -355,15 +355,15 @@ body {
     padding: 0.55rem 0.25rem;
   }
 
-  /* What is in a panel has sizes of its own, by what it is. */
-  .panel h2,
-  .panel h3 {
+  /* What is in one of our panels has sizes of its own, by what it is. */
+  :where(.shade) .panel h2,
+  :where(.shade) .panel h3 {
     margin: 0;
     letter-spacing: -0.01em;
   }
 
-  .panel p,
-  .panel li {
+  :where(.shade) .panel p,
+  :where(.shade) .panel li {
     color: inherit;
     font-size: inherit;
     line-height: normal;
@@ -1787,8 +1787,12 @@ body {
   background: transparent;
 }
 
-/* A head, a body that scrolls and a foot, each with a margin of its own. */
-.panel {
+/*
+ * A head, a body that scrolls and a foot, each with a margin of its own. Every
+ * panel on a shade is built that way in overlay.ts. The question before Rewind
+ * is the kit's, and looks as it does in the other games.
+ */
+.shade > .panel {
   display: flex;
   flex-direction: column;
   width: min(100%, 32rem);

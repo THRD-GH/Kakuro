@@ -472,7 +472,7 @@ const seed = (): void => {
   store.clear();
   saveSettings({ ...DEFAULT_SETTINGS, theme: 'night', poolSize: 2500 });
   saveHistory({ '9-1-1': { finished: true, bestMs: 61000 }, '9-1-2': { finished: false, startedAt: 5 } });
-  putSave({ id: { size: 9, level: 1, number: 3 }, ...saveBody({}) } as Parameters<typeof putSave>[0]);
+  putSave({ id: { size: 9, level: 1, number: 3 }, ...saveBody({ past: [[10, 0, 0]], future: [[11, 3, 0]] }) } as Parameters<typeof putSave>[0]);
 };
 
 test('a backup restores history, settings and unfinished games', () => {
@@ -488,8 +488,9 @@ test('a backup restores history, settings and unfinished games', () => {
   assert.equal(loadSettings().poolSize, 2500);
   assert.equal(loadHistory()['9-1-1']?.bestMs, 61000);
   assert.deepEqual(
-    unfinishedSaves().map((save) => save.id.number),
-    [3],
+    unfinishedSaves().map((save) => [save.id.number, save.past, save.future]),
+    [[3, [[10, 0, 0]], [[11, 3, 0]]]],
+    'the game with its moves, for Undo and for Redo',
   );
 });
 

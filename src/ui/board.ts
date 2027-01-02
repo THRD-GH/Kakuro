@@ -179,6 +179,15 @@ export class Board {
     return node ? node.getBoundingClientRect() : null;
   }
 
+  /** These cells, without those that a zoomed board has slid out of its pane. */
+  inSight(cells: number[]): HTMLElement[] {
+    const pane = this.node.parentElement?.getBoundingClientRect();
+    return cells.map((cell) => this.cells[cell]).filter((node) => {
+      const at = node.getBoundingClientRect();
+      return !pane || (at.right > pane.left && at.left < pane.right && at.bottom > pane.top && at.top < pane.bottom);
+    });
+  }
+
   /** Tint the cells a hint is talking about. */
   spotlight(cells: number[]): void {
     this.spotlit = new Set(cells);

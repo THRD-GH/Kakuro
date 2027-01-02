@@ -12,6 +12,13 @@ const puzzle = generatePuzzle(id);
 
 const newGame = () => new Game(id, puzzle);
 const firstAnswerCell = () => puzzle.solution.findIndex((d) => d > 0);
+const answerCells = puzzle.solution.flatMap((d, cell) => (d > 0 ? [cell] : []));
+/** The same game after a break: out of storage, or out of a backup. */
+const reopened = (game: Game) => new Game(id, puzzle, JSON.parse(JSON.stringify(game.toSave())));
+/** Everything that is written on the board. */
+const written = (game: Game) => JSON.stringify([game.values, game.marks]);
+/** A digit that is not the answer. */
+const wrongFor = (cell: number) => (puzzle.solution[cell] % 9) + 1;
 
 test('writing a digit, and taking it out again', () => {
   const game = newGame();
@@ -90,6 +97,167 @@ test('undo winds back to the empty grid, and redo puts it back', () => {
 
   while (game.redo());
   for (const cell of cells) assert.equal(game.values[cell], puzzle.solution[cell]);
+});
+
+test('undo goes back to the empty grid after 1,500 moves, with breaks in between', () => {
+  // The same moves every time, so that a failure can be looked into.
+  let seed = 7;
+  const any = (below: number): number => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed % below;
+  };
+
+  let game = newGame();
+  const boards = [written(game)];
+  while (boards.length <= 1500) {
+    const cell = answerCells[any(answerCells.length)];
+    const digit = 1 + any(9);
+    const run = game.acrossRun(cell) ?? game.downRun(cell)!;
+    const what = any(12);
+    if (what === 0) game.erase(cell);
+    else if (what === 1) game.forceDigit(cell, digit, true);
+    else if (what === 2) game.toggleMark(cell, digit);
+    else if (what === 3) game.pencilInto(run.cells, bit(digit) | bit(9));
+    else if (what === 4) game.rubOut(run.cells.map((other) => [other, bit(digit)]));
+    else if (what === 5) game.fillMarks(() => bit(digit) | bit(1) | bit(2));
+    else if (what === 6) game.write(cell, any(10), true);
+    else game.tapDigit(cell, digit, false);
+    // However many cells a move reaches it is one, and one that changes nothing is none.
+    if (written(game) !== boards.at(-1)) boards.push(written(game));
+    if (any(100) === 0) game = reopened(game);
+  }
+
+  for (let at = boards.length - 2; at >= 0; at--) {
+    assert.ok(game.undo(), `move ${at + 1} could not be taken back`);
+    assert.equal(written(game), boards[at], `taking back move ${at + 1}`);
+    if (at % 400 === 0) game = reopened(game);
+  }
+  assert.ok(game.values.every((v) => v === 0) && game.marks.every((m) => m === 0), 'the grid is empty');
+  assert.ok(!game.canUndo, 'and that is the beginning');
+  assert.ok(!game.undo());
+
+  for (const board of boards.slice(1)) {
+    assert.ok(game.redo());
+    assert.equal(written(game), board);
+  }
+  assert.ok(!game.canRedo);
+});
+
+test('a game stored before its moves were kept opens as it was, and undo ends there', () => {
+  const [a, b] = answerCells;
+  const game = newGame();
+  game.write(a, wrongFor(a), false);
+  game.toggleMark(b, 4);
+  const { past, future, ...older } = game.toSave();
+  assert.equal(past.length, 2);
+  assert.equal(future.length, 0);
+
+  const opened = new Game(id, puzzle, older);
+  assert.equal(written(opened), written(game));
+  assert.ok(!opened.canUndo);
+  assert.ok(!opened.canRedo);
+  // The mistake is older than anything that is known, so there is no way back to before it.
+  assert.equal(opened.sinceWrong, 0);
+
+  opened.write(b, 2, false);
+  while (opened.undo());
+  assert.equal(written(opened), written(game), 'back to what was stored, and no further');
+});
+
+test('rewind goes back to the last grid with nothing wrong on it, and redo leads forward again', () => {
+  const [a, b, c, d] = answerCells;
+  const game = newGame();
+  game.write(a, puzzle.solution[a], false);
+  game.toggleMark(d, 4);
+  const sound = written(game);
+  assert.equal(game.sinceWrong, 0, 'nothing is wrong yet');
+
+  game.write(b, wrongFor(b), false);
+  game.write(c, puzzle.solution[c], false);
+  game.toggleMark(d, 5);
+  const mistaken = written(game);
+  for (const cell of game.wrongCells()) game.flagged.add(cell);
+
+  // After a break as well.
+  for (const played of [game, reopened(game)]) {
+    assert.deepEqual(played.wrongCells(), [b]);
+    assert.deepEqual([...played.flagged], [b]);
+    assert.equal(played.sinceWrong, 3);
+    assert.equal(written(played), mistaken, 'counting the moves leaves the board alone');
+    played.rewind();
+    assert.equal(written(played), sound);
+    assert.equal(played.flagged.size, 0);
+    assert.equal(played.sinceWrong, 0);
+    while (played.redo());
+    assert.equal(written(played), mistaken);
+  }
+});
+
+test('what Check has marked stays marked until that cell changes', () => {
+  const [a, b] = answerCells;
+  const game = newGame();
+  game.write(a, wrongFor(a), false);
+  game.write(b, puzzle.solution[b], false);
+  game.flagged.add(a);
+
+  game.undo();
+  assert.ok(game.flagged.has(a), 'the move that was taken back was in another cell');
+  game.forceDigit(a, wrongFor(a), true);
+  assert.ok(game.flagged.has(a), 'the same wrong digit again is no change');
+  game.undo();
+  assert.ok(!game.flagged.has(a));
+});
+
+test('a double tap is one move, and nothing of its two taps is left behind', () => {
+  const cell = firstAnswerCell();
+  const game = newGame();
+  const doubleTap = (digit: number): void => {
+    game.tapDigit(cell, digit, false);
+    game.tapDigit(cell, digit, false);
+    game.takeBack(2);
+    game.forceDigit(cell, digit, true);
+  };
+
+  doubleTap(5);
+  assert.equal(game.values[cell], 5);
+  // On the digit that is the answer already, so it changes nothing. The taps used to stand in Redo.
+  doubleTap(5);
+  assert.equal(game.values[cell], 5);
+  assert.ok(!game.canRedo, 'Redo would have taken the digit out');
+  assert.ok(game.undo());
+  assert.equal(game.values[cell], 0);
+  assert.ok(!game.canUndo);
+});
+
+test('a damaged file puts nothing into a clue square, now or with Undo', () => {
+  const clue = puzzle.solution.findIndex((d) => d === 0);
+  const cell = firstAnswerCell();
+  const game = newGame();
+  game.write(cell, 5, false);
+  game.write(cell, 6, false);
+  game.undo();
+  const save = game.toSave();
+
+  const scribbled = { ...save, values: save.values.with(clue, 7), marks: save.marks.with(clue, bit(3)) };
+  const cleaned = new Game(id, puzzle, scribbled);
+  assert.equal(written(cleaned), written(game));
+  assert.ok(cleaned.canUndo && cleaned.canRedo, 'the moves were sound');
+
+  const damaged = [
+    [[cell, 0, 0], [clue, 7, 0]],
+    [[cell, 0, 0, clue, 0, bit(3)]],
+    [[puzzle.solution.length, 1, 0]],
+    [[cell, 10, 0]],
+    [[cell, 1]],
+    [null],
+    'none',
+    null,
+  ];
+  for (const moves of damaged) {
+    const opened = new Game(id, puzzle, { ...save, past: moves, future: moves } as never);
+    assert.equal(written(opened), written(game), 'the board itself is as it was stored');
+    assert.ok(!opened.canUndo && !opened.canRedo, `taken for moves: ${JSON.stringify(moves)}`);
+  }
 });
 
 test('a new move abandons the redo stack', () => {
@@ -339,9 +507,17 @@ test('a game taken in from another copy of the page', () => {
   assert.equal(mine.hints, 2);
   assert.equal(mine.checks, 1);
   assert.equal(mine.samePosition(save), true);
-  // Resume hands over no undo stack either.
-  assert.equal(mine.canUndo, false);
-  assert.equal(mine.canRedo, false);
+  // Its moves as well, in place of my own: back to where the other copy began.
+  const taken = new Game(id, puzzle);
+  taken.write(cell, 5, false);
+  taken.adopt(save);
+  assert.ok(taken.undo());
+  assert.equal(taken.values[second], 0);
+  assert.equal(taken.values[cell], puzzle.solution[cell]);
+  assert.ok(taken.undo());
+  assert.ok(taken.values.every((v) => v === 0));
+  assert.ok(!taken.canUndo);
+  assert.ok(theirs.canUndo, 'and the moves over there are still there');
   // The clock came with it, and the game it was taken into is still running.
   assert.ok(mine.time >= 90_000);
   assert.equal(mine.running, true);

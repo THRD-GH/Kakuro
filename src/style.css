@@ -1939,14 +1939,20 @@ body {
 .won {
   display: grid;
   gap: 0.35rem;
-  padding: 0.4rem 0 0.6rem;
+  padding-bottom: 0.6rem;
 }
 
-.won-time {
+/*
+ * As in Calcudoku. Both classes, because the rule for the text under it counts
+ * for more than one class does, and made the time as small and grey as itself.
+ */
+.won .won-time {
+  color: var(--text);
   font-size: 2.4rem;
   font-weight: 300;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
+  line-height: 1;
 }
 
 .won p {
@@ -2342,8 +2348,13 @@ body {
     grid-template: 'keys board' minmax(0, 1fr) / 17rem minmax(0, var(--board));
   }
 
+  /*
+   * With the longest text it is 292 px high, and the lowest phones have 320. The
+   * 86% of the window that a panel may have would not be enough there.
+   */
   .shade.undimmed > .panel {
     grid-area: keys;
+    max-height: 100%;
   }
 
   /* Each on one line: the button with more to say takes the room from the other. */

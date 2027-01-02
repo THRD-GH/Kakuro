@@ -408,10 +408,12 @@ When Check has found something it offers **Rewind**: back to the last position
 where everything was still right. Whatever was worked out from a wrong digit is in
 doubt as well, and with Undo alone the player had to guess how far back that went.
 Redo leads forward again, move by move. The question is the kit's `rewind.ts`, the
-same as in the other games. It stands over the keys, which wait behind it, and keeps
-off the digits that have just been marked. In one of 13 windows it was tried in it
-could not: at 320 by 568, with mistakes at both ends of the board, it lay on one of
-them. The puzzle menu has Rewind as well, and says there when nothing is wrong.
+same as in the other games, and it keeps off the digits that have just been marked.
+Beside the board it stands in the column of the keys, below them where there is the
+room. With the keys under the board it stands over them, or at the top of the window
+if one of those digits is in its way there. In one of 13 windows it was tried in it
+could not keep off: at 320 by 568, with mistakes at both ends of the board, it lay on
+one of them. The puzzle menu has Rewind as well, and says there when nothing is wrong.
 
 The note itself keeps off the cells it tints, and off the cell it offers to
 write a digit into. Beside the board there is a column it can stand in without

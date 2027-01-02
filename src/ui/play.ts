@@ -1137,8 +1137,8 @@ export class PlayScreen {
   /**
    * The way back to before a mistake. Whatever was worked out from a wrong
    * digit is in doubt as well, and with Undo alone the player has to guess how
-   * far back that goes. The question stands over the keys, off the digits that
-   * have just been marked.
+   * far back that goes. The question stands where the keys are, in their column
+   * or over them, and off the digits that have just been marked.
    */
   private offerRewind(title: string, marked: number[]): void {
     const board = this.node.querySelector<HTMLElement>('.board-area');

@@ -935,7 +935,7 @@ Each step changes hands where the step above it stops fitting, which is
 measured rather than guessed. With a picture behind it and a game parked, the
 menu on a phone stands at 809 untouched and at 706 after the first step, at 677
 with the grounds closer, 650 with the smaller title, 629 without the line over it
-and 542 without the title and the headings; the gaps then take it to 522 and 476.
+and 542 without the title and the headings; the gaps then take it to 522 and 478.
 So the steps start at 815, 720, 680, 650, 630, 585 and 522. Measured in that state it
 fits at 390×844, 402×681, 390×664, 375×553, 360×640 and 320×568, and at 673×720,
 700×700 and 560×700 in the band above the phones; without a game it fits at

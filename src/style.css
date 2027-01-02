@@ -762,6 +762,11 @@ body {
   box-shadow: 0 0 0 var(--line);
 }
 
+/* Inside the link. Around it the ring would lie on the build line. */
+.more-games:focus-visible {
+  outline-offset: -9px;
+}
+
 /* --------------------------------------------------------------- the board */
 
 /*
@@ -2820,11 +2825,11 @@ body.has-bg .board {
 /*
  * From here on only the gaps can give way: what is left is the bar, the boards,
  * the belts, the way back to a game and the foot, and nothing that is there to
- * be pressed gets smaller. Under 430px the page scrolls whatever the gaps are,
+ * be pressed gets smaller. Under 432px the page scrolls whatever the gaps are,
  * so a phone held sideways keeps them. On a picture the boards need no tile any
  * more: it was there for their heading, and each has a face of its own.
  */
-@media (max-width: 47.99rem) and (min-height: 430px) and (max-height: 585px) {
+@media (max-width: 47.99rem) and (min-height: 432px) and (max-height: 585px) {
   .menu {
     gap: 0.25rem;
   }
@@ -2846,9 +2851,9 @@ body.has-bg .board {
 }
 
 /* The least that the page can be: 320×454 is the smallest iPhone with Safari's
-   bars up. The build line moves up into the air under the link's words, and a
-   tap on it there is still one on the link. */
-@media (max-width: 47.99rem) and (min-height: 430px) and (max-height: 522px) {
+   bars up. The build line moves up into the air under the link's words, as far
+   as the ring of the keyboard, and a tap on it there is still one on the link. */
+@media (max-width: 47.99rem) and (min-height: 432px) and (max-height: 522px) {
   #app:has(.menu) {
     padding-block: 0.25rem;
   }
@@ -2875,7 +2880,7 @@ body.has-bg .board {
   }
 
   .build-stamp {
-    margin-top: -0.5rem;
+    margin-top: -6px;
     pointer-events: none;
   }
 }

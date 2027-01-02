@@ -1780,7 +1780,8 @@ body {
  * that to announce the win hides the one thing worth looking at. The panel has
  * its own paper, a 2px ink frame and a hard shadow, so it reads over a board of
  * dark clue squares in either theme without help. The shade still fills the
- * screen and still takes the taps, so closing it is unaffected.
+ * screen and still takes the taps, so closing it is unaffected. Where the keys
+ * stand beside the board, the box stands over them: see the two layouts below.
  */
 .shade.undimmed {
   background: transparent;
@@ -2037,6 +2038,16 @@ body {
     max-width: 82rem;
   }
 
+  /* The tallest the board may be, and with the column beside it the widest the
+     play screen may be. Here, because the Solved box over the keys goes by them
+     too, and it is not in the play screen. */
+  body {
+    --row-max: calc(
+      100dvh - 5.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--frame, 0px)
+    );
+    --play-max: calc(var(--row-max) + 19rem + 1.25rem + var(--frame, 0px));
+  }
+
   /*
    * Only as tall as the game. The play screen was the height of the window,
    * because the board takes its size from the space it is given — and on a
@@ -2053,9 +2064,6 @@ body {
    * ends under whichever is taller, the board or the column beside it.
    */
   .play {
-    --row-max: calc(
-      100dvh - 5.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--frame, 0px)
-    );
     display: grid;
     grid-template-columns: minmax(0, 1fr) 19rem;
     grid-template-rows: auto auto;
@@ -2066,7 +2074,7 @@ body {
        it. Capped by the height, the board kept to the left of a column far
        wider than itself, and left 300px of empty frame between it and the
        controls. Centred, the frame hugs the game in both directions. */
-    max-width: calc(var(--row-max) + 19rem + 1.25rem + var(--frame, 0px));
+    max-width: var(--play-max);
     margin-inline: auto;
     /* Nothing spills from a screen its own height, and a clip here cut the
        board's shadow off where the board meets the foot of the screen. */
@@ -2149,6 +2157,35 @@ body {
      a column much taller than it is. */
   .board-wrap {
     place-items: start center;
+  }
+
+  /*
+   * The Solved box stands over the keys, which have nothing left to do, and all
+   * of the finished board is in sight beside it. In the middle of the window it
+   * covered the middle of the board. Its sheet has the columns of the play
+   * screen and the same edges, and a row as high as the board, which begins
+   * 4.6rem down, under the bar: so the box is level with the middle of the board.
+   *
+   * --board is a side of the board. That is the height there is for it, or the
+   * width of the page (82rem at most, as above) without the column of keys, the
+   * gap and the page's own padding, together 21.75rem.
+   */
+  .shade.undimmed {
+    --board: min(var(--row-max), min(100vw, 82rem) - 21.75rem - var(--frame, 0px));
+    grid-template: 'board keys' minmax(var(--board), auto) / minmax(0, var(--board)) 19rem;
+    place-content: start center;
+    column-gap: 1.25rem;
+    padding: calc(4.6rem + env(safe-area-inset-top) + var(--frame, 0px) / 2)
+      calc(0.75rem + env(safe-area-inset-right) + var(--frame, 0px) / 2) 0
+      calc(0.75rem + env(safe-area-inset-left) + var(--frame, 0px) / 2);
+  }
+
+  :root[data-beside='left'] .shade.undimmed {
+    grid-template: 'keys board' minmax(var(--board), auto) / 19rem minmax(0, var(--board));
+  }
+
+  .shade.undimmed > .panel {
+    grid-area: keys;
   }
 }
 
@@ -2282,6 +2319,32 @@ body {
 
   .key.digit {
     font-size: 1.2rem;
+  }
+
+  /*
+   * The Solved box over the keys here too, in the middle of the height there is.
+   * A window that is wide as well as low has both layouts, and there the play
+   * screen is no wider than --play-max.
+   */
+  .shade.undimmed {
+    --board: calc(var(--play-max, 100vw) - 17.5rem);
+    grid-template: 'board keys' minmax(0, 1fr) / minmax(0, var(--board)) 17rem;
+    column-gap: 0.5rem;
+    padding: calc(0.4rem + env(safe-area-inset-top)) calc(0.4rem + env(safe-area-inset-right))
+      calc(0.4rem + env(safe-area-inset-bottom)) calc(0.4rem + env(safe-area-inset-left));
+  }
+
+  :root[data-beside='left'] .shade.undimmed {
+    grid-template: 'keys board' minmax(0, 1fr) / 17rem minmax(0, var(--board));
+  }
+
+  .shade.undimmed > .panel {
+    grid-area: keys;
+  }
+
+  /* Each on one line: the button with more to say takes the room from the other. */
+  .shade.undimmed .panel-foot button {
+    white-space: nowrap;
   }
 }
 
@@ -2517,8 +2580,8 @@ body.has-bg .play {
 }
 
 /* The frame's own padding and border, which the board's height cap on a
-   desktop has to leave room for. */
-body.has-bg .play {
+   desktop has to leave room for, and the Solved box over the keys as well. */
+body.has-bg {
   --frame: calc(1.5rem + 4px);
 }
 

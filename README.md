@@ -442,6 +442,14 @@ Redo, Check and Hint all do nothing, while the board can still be zoomed and
 panned, and it neither moves nor changes size as the box comes and goes. The ways
 on are the arrow to the menu, Next puzzle, and Restart from the puzzle menu.
 
+Where the keypad stands beside the board, the box stands over the keypad, which
+has nothing left to do, on whichever side that is and about level with the middle
+of the board, so all of the finished board can be seen beside it. It used to open
+in the middle of the window, and there it lay on the middle of the board: on
+about a quarter of it in a window of 1366 by 650, and on half of it on a phone
+held sideways. Where the keypad is under the board the box has stayed where it
+was, at the foot of a phone's screen and in the middle of a larger window.
+
 The board itself is kept until another puzzle is on the screen. Solving a puzzle
 drops its save, so every way off the finished board used to lead back to an empty
 grid with the clock running: Stats and back handed one over, and a press on the
@@ -468,7 +476,8 @@ Solving a puzzle puts on about eight seconds of fireworks above a dojo — the
 belts are judo's, so the celebration is too. The dojo is a line drawing in the
 theme's ink on the panel's paper, with a hint of the house colours: its roofs
 washed in the accent's pale blue, like slate, and a curtain of the house coral
-across the doorway. It stands on the top edge of the Solved panel. Rockets go up
+across the doorway. It stands in the middle of the Solved panel's top edge,
+wherever the panel is, and is never wider than the panel. Rockets go up
 from behind it trailing embers and burst in four kinds of shell — a two-tone peony, a
 crackle that breaks into white specks, a tilted ring with a glittering heart,
 and a gold willow that droops — before a finale of four at once. Every spark

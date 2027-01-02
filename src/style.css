@@ -217,10 +217,6 @@
   --primary-text: #ffffff;
 }
 
-* {
-  box-sizing: border-box;
-}
-
 html,
 body {
   margin: 0;
@@ -265,38 +261,153 @@ body {
   padding: 0.75rem;
 }
 
-button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  border-radius: var(--radius);
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+/* Weaker than the parts from the kit, which are buttons and headings as well. */
+@layer base {
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: var(--radius);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  button:disabled {
+    opacity: 0.42;
+    cursor: default;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  button:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
-button:disabled {
-  opacity: 0.42;
-  cursor: default;
-}
+/* ------------------------------------------------------ the parts from the kit */
 
-button:focus-visible,
-[tabindex]:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
+/*
+ * What is different about them here: their sizes, for the most part. It is in the kit's layer, as
+ * if it stood further down in the kit's own stylesheet. So what that says for one place still
+ * counts, such as the letters of the two sections in Settings.
+ */
+@layer kit {
+  .icon-button {
+    width: 2.35rem;
+    height: 2.35rem;
+  }
 
-h1,
-h2,
-h3 {
-  margin: 0;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
+  .icon-button svg {
+    width: 1.2rem;
+    height: 1.2rem;
+  }
 
-p {
-  margin: 0;
+  :root[data-theme='contrast'] .btn {
+    border-width: 1px;
+  }
+
+  .tabs,
+  .setting.stacked .tabs {
+    gap: 5px;
+    margin: 0;
+  }
+
+  /* In Stats they are plain buttons, without the class. */
+  .tabs button,
+  .setting.stacked .tabs .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.45rem 0.25rem;
+    font-size: 0.82rem;
+    font-weight: inherit;
+  }
+
+  .tabs button {
+    background: var(--panel-2);
+  }
+
+  .tabs button.on,
+  .setting.stacked .tabs .btn.on {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    font-weight: 700;
+  }
+
+  .section-tabs .tabs {
+    margin-bottom: 0.35rem;
+  }
+
+  .section-tabs .tabs .btn {
+    padding: 0.55rem 0.25rem;
+  }
+
+  /* What is in a panel has sizes of its own, by what it is. */
+  .panel h2,
+  .panel h3 {
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .panel p,
+  .panel li {
+    color: inherit;
+    font-size: inherit;
+    line-height: normal;
+  }
+
+  .setting {
+    gap: 0.6rem;
+    padding: 0.55rem 0.1rem;
+    font-size: 0.86rem;
+  }
+
+  .setting.stacked .tabs,
+  .setting.stacked .bg-grid {
+    margin-top: 0.45rem;
+  }
+
+  .setting .label small {
+    font-size: 0.72rem;
+  }
+
+  /* In a panel as well, where it is a p like the others. */
+  .summary,
+  .panel .summary {
+    color: var(--dim);
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+
+  .unfinished-picker {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  /* It is the body of a panel that scrolls here, and not the list in it. */
+  .panel .unfinished-picker {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .unfinished-row {
+    gap: 0.35rem;
+    margin: 0;
+  }
 }
 
 /* ---------------------------------------------------------------- the menu */
@@ -348,25 +459,6 @@ p {
   margin-left: auto;
   display: flex;
   gap: 0.35rem;
-}
-
-.icon-button {
-  width: 2.35rem;
-  height: 2.35rem;
-  display: grid;
-  place-items: center;
-  font-size: 1.05rem;
-  line-height: 1;
-  background: var(--panel-2);
-}
-
-/* Drawn like the keypad's, and for the same reason: as characters the cog
-   came out as a coloured emoji on some phones, and the dots and the arrow sat
-   at a different height in every face. */
-.icon-button svg {
-  width: 1.2rem;
-  height: 1.2rem;
-  display: block;
 }
 
 /* Set left, editorially: a kicker naming the family, then a big tight title. */
@@ -1196,7 +1288,6 @@ p {
   place-items: start center;
 }
 
-
 /* ------------------------------------------------------------ board picker */
 
 .sizes {
@@ -1454,13 +1545,6 @@ p {
   text-decoration: line-through;
 }
 
-/* A hold in progress, as the keys show one. Ruling a combination out is the
-   one thing on this strip that cannot be seen coming, and it used to happen
-   with nothing on screen having changed at all. */
-.combo.holding {
-  background: var(--sel);
-}
-
 /* ------------------------------------------------------------- the controls */
 
 /*
@@ -1546,7 +1630,6 @@ p {
   font-size: 0.84rem;
 }
 
-
 /* Every tool is a drawing, sized to read at a glance in a key the size of a
    digit. */
 .key svg {
@@ -1568,10 +1651,6 @@ p {
   background: var(--accent-dim);
   border-color: var(--accent);
   font-weight: 650;
-}
-
-.key.holding {
-  background: var(--sel);
 }
 
 /* ----------------------------------------------------------------- hinting */
@@ -1707,22 +1786,14 @@ p {
   background: transparent;
 }
 
+/* A head, a body that scrolls and a foot, each with a margin of its own. */
 .panel {
-  width: min(100%, 32rem);
-  max-height: 86vh;
   display: flex;
   flex-direction: column;
-  background: var(--panel);
-  /* The house panel: a 2px ink frame and a hard 8px shadow. */
-  border: 2px solid var(--line-strong);
-  border-radius: var(--radius);
-  box-shadow: 8px 8px 0 var(--shadow);
+  width: min(100%, 32rem);
+  max-width: none;
+  padding: 0;
   overflow: hidden;
-}
-
-/* The keyboard goes to the panel when it opens, so that no button has it. */
-.panel:focus {
-  outline: none;
 }
 
 .panel-head {
@@ -1774,12 +1845,9 @@ p {
 }
 
 .toast {
-  position: fixed;
-  left: 50%;
   bottom: 1.2rem;
   z-index: 80;
   transform: translate(-50%, 0);
-  pointer-events: none;
   /*
    * A message is put on the page and taken away again rather than kept there
    * and faded between two states, so it rises into place and then simply goes.
@@ -1789,10 +1857,6 @@ p {
   animation: toast-in 0.18s ease-out;
   max-width: min(92vw, 28rem);
   padding: 0.55rem 0.9rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--accent);
-  background: var(--panel);
-  box-shadow: 4px 4px 0 var(--shadow);
   font-size: 0.85rem;
   text-align: center;
 }
@@ -1865,191 +1929,6 @@ p {
   color: var(--dim);
   font-size: 0.82rem;
   line-height: 1.45;
-}
-
-/*
- * Settings, as killer-sudoku lays them out: a Game | Display switch at the
- * top, rows with the control to the right or, for a choice, underneath, and
- * the house switch — a square track framed in ink with a square knob that
- * slides across and inks the whole thing in when it is on.
- */
-.section-tabs {
-  margin-bottom: 0.35rem;
-}
-
-/* Navigation rather than a value, so a shade more present than a picker. */
-.section-tabs .tabs button {
-  font-family: var(--font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.75rem;
-  padding: 0.55rem 0.25rem;
-}
-
-.tabs {
-  display: flex;
-  gap: 5px;
-}
-
-.tabs button {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0.45rem 0.25rem;
-  font-size: 0.82rem;
-  background: var(--panel-2);
-}
-
-/*
- * The accent is a hue for marking things, not a colour to write in: on the
- * chosen button's own fill it came to 3.8:1 by day and 4.1:1 on High contrast,
- * under the 4.5 that text this size asks for. What the rest of the panel is
- * written in clears that in all three themes, and the fill, the border and the
- * weight still mark the button. All four games do the same.
- */
-.tabs button.on {
-  background: var(--accent-dim);
-  border-color: var(--accent);
-  color: var(--text);
-  font-weight: 700;
-}
-
-.setting {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.55rem 0.1rem;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  text-align: left;
-  font-size: 0.86rem;
-}
-
-.setting:last-child {
-  border-bottom: 0;
-}
-
-.setting.stacked {
-  display: block;
-  cursor: default;
-}
-
-.setting.stacked .tabs,
-.setting.stacked .bg-grid {
-  margin-top: 0.45rem;
-}
-
-.setting .label {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.setting .label small {
-  display: block;
-  margin-top: 1px;
-  color: var(--dim);
-  font-size: 0.72rem;
-  line-height: 1.3;
-}
-
-.switch {
-  flex: 0 0 auto;
-  position: relative;
-  width: 44px;
-  height: 24px;
-  background: var(--panel);
-  border: 2px solid var(--line-strong);
-  border-radius: 2px;
-  transition: background 0.15s;
-}
-
-.switch::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 14px;
-  height: 14px;
-  border-radius: 1px;
-  background: var(--line-strong);
-  transition:
-    transform 0.15s,
-    background 0.15s;
-}
-
-.switch.on {
-  background: var(--line-strong);
-}
-
-.switch.on::after {
-  transform: translateX(20px);
-  background: var(--panel);
-}
-
-/* The background picker: the images themselves, the chosen one in coral. */
-.bg-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-
-.bg-thumb {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 4 / 3;
-  padding: 0;
-  border: 2px solid var(--line);
-  background: var(--bg) center / cover no-repeat;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-
-.bg-thumb span {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 2px 4px;
-  text-align: center;
-  background: color-mix(in srgb, var(--panel) 85%, transparent);
-}
-
-.bg-thumb.on {
-  border-color: var(--coral);
-  box-shadow: 3px 3px 0 var(--coral);
-}
-
-.bg-dim {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.bg-dim input[type='range'] {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 22px;
-  accent-color: var(--coral);
-}
-
-.bg-dim output {
-  min-width: 3.2em;
-  text-align: right;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 
 .won {
@@ -2468,23 +2347,6 @@ p {
   text-align: left;
 }
 
-.summary {
-  color: var(--dim);
-  font-size: 0.82rem;
-  line-height: 1.45;
-  margin-bottom: 0.5rem;
-}
-
-.unfinished-picker {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.unfinished-row {
-  display: flex;
-  gap: 0.35rem;
-}
-
 /*
  * The name with how the game was left opposite it, and the size and the belt
  * under the name, however wide the screen is.
@@ -2494,18 +2356,12 @@ p {
  * opposite the belt, and the box is still two lines tall.
  */
 .statrow.open {
-  flex: 1;
-  min-width: 0;
+  display: block;
   padding: 0.45rem 0.55rem;
+  background: var(--panel);
   font-size: 0.95rem;
   line-height: 1.2rem;
   text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* A line may end between two of these, never inside one. */
-.statrow.open > * {
-  white-space: nowrap;
 }
 
 /* The name. */
@@ -2519,6 +2375,7 @@ p {
   margin-left: 0.4rem;
   color: var(--dim);
   font-size: 0.72rem;
+  font-weight: inherit;
   /* Less than the line has, so none of them makes it taller. */
   line-height: 1;
 }
@@ -2538,8 +2395,7 @@ p {
 
 .rowx {
   flex: 0 0 2.6rem;
-  display: grid;
-  place-items: center;
+  background: var(--panel);
   color: var(--dim);
 }
 

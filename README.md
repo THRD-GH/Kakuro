@@ -1103,6 +1103,8 @@ profiles a single grid.
   and left by Back, in a real browser
 - `node ../dandoku-kit/tests/compare.ts <old dist> dist` — every button of a
   build against the one before it, with a finger and with a mouse
+- `node ../dandoku-kit/tests/styles.ts <old dist> dist` — the styles of the two,
+  element by element, in windows of 25 sizes and in every theme
 
 On GitHub, `.github/workflows/test.yml` calls the kit's own workflow, which
 builds the game as dandoku.com does, runs `npm test` and then plays it at
@@ -1129,9 +1131,13 @@ nobody stays on.
   games and what is said of them, the new-version notice and the check for one,
   the screen lock, the backgrounds and the fireworks for the browser, the
   service worker, the page's head, the app icons and the build stamp for the
-  build. Changed there and taken again, never edited here; every build checks
-  these files against the lock and stops if one has moved, or if a sentence of
-  the game's own chooses between one and many by hand
+  build. How the buttons, tabs, panels, messages, rows and lists among them
+  look is in `src/kit/parts.css`, and what is different about them in Kakuro is
+  in one block of `src/style.css`, "the parts from the kit". Changed there and
+  taken again, never edited here; every build checks these files against the
+  lock and stops if one has moved, if a sentence of the game's own chooses
+  between one and many by hand, or if that stylesheet needs a colour the game
+  does not set
 
 A save is filed under its printed id, and that id has been through three
 formats: `level-Nnumber`, then with the board size in front of it, then with

@@ -1,3 +1,4 @@
+import './kit/parts.css';
 import './kit/updates.css';
 import './style.css';
 import type { Level, Puzzle, PuzzleId, Size } from './core/types.ts';

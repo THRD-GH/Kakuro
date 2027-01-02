@@ -4,7 +4,8 @@ import { finishedCount, unfinishedSaves } from '../game/storage.ts';
 import { openResumePicker } from './resume-picker.ts';
 import type { AppContext } from './app-context.ts';
 import { BELTS, belt } from './belt.ts';
-import { buildStamp, el } from '../kit/dom.ts';
+import { el } from '../kit/dom.ts';
+import { footer } from '../kit/footer.ts';
 import { helpIcon, settingsIcon, statsIcon } from '../kit/icons.ts';
 import { themeToggle } from '../kit/theme.ts';
 import { resumeWords } from '../kit/unfinished.ts';
@@ -104,15 +105,7 @@ export function buildMenu(app: AppContext): HTMLElement {
     node.append(row);
   }
 
-  // A block at the foot, so that with a picture behind the menu the build
-  // stamp sits on a tile of its own rather than on the image.
-  node.append(
-    el(
-      'div',
-      { class: 'menu-tail' },
-      el('footer', { class: 'menu-foot' }, el('span', { text: buildStamp() })),
-    ),
-  );
+  node.append(footer());
   return node;
 }
 

@@ -841,8 +841,9 @@ of the menu was faded to 0.65 on top of that, which took it to 2.4:1 — not
 readable by anybody who would want to read it. The grey is now the darker one
 the DanDoku home page uses for the same lines, the fading is gone, and the belt
 and board size under a puzzle's name, the house blue at 4.1:1, take a little of
-the ink mixed into the blue. `--accent` itself is unchanged: everywhere else it
-is a line, a frame, or type large enough to need less.
+the ink mixed into the blue, as the link at the foot of the main page does
+(`--accent-text`). `--accent` itself is unchanged: everywhere else it is a line,
+a frame, or type large enough to need less.
 
 **A moon on both bars.** The theme is the one display setting likely to be
 wanted in the middle of a game, because the light in the room changes while a
@@ -865,7 +866,7 @@ device. A Dim slider lays the page colour over the picture to taste. On a
 wide screen each screen stands on the picture as a framed mat; on a phone the
 mat would hide the picture entirely, so every piece stands on it as a tile of
 its own instead. Kakuro has more loose print on its menu than the other games
-— a hero, the board picker, section labels, the line at the foot — and each
+— a hero, the board picker, section labels, the foot of the page — and each
 gets a tile or a tab, so nothing readable ever sits on the image. The board's
 rules are translucent ink drawn through the gaps between cells, so behind a
 picture they sit on the page colour rather than showing the picture through.
@@ -908,8 +909,20 @@ about what an iPhone shows with Safari's bars up — and to 856 with a picture
 behind it, so the last belts and the Resume button were a scroll away. It now
 gives things up in steps as the screen gets shorter: first the standfirst,
 each belt's third line and the hint, which the `?` on every belt explains in
-full; then the build stamp, with a smaller title and the belts closed up; then
-the headings and the title the bar above already says.
+full; then it takes a smaller title, with the belts closed up; then the headings
+go, and the title the bar above already says. After that only the gaps give way,
+because everything left is there to be pressed, and none of it gets smaller.
+
+The foot of the page is in none of these steps, and so on every screen. It is the
+kit's, the same in every game: the way to the other games, and below it the
+build line. Somebody who comes by a shared link, or opens the game from a home
+screen, where there is no address bar, would not know of the other games without
+it.
+
+A picture behind the page takes 50px of it for the grounds that everything
+stands on, so with one there are two steps more: the grounds lie closer, and the
+line over the title goes before the title does. The bar names the game, and the
+foot names DanDoku.
 
 The ladder is gated on width rather than on being a phone, and runs up to the
 two-column breakpoint, so a small desktop window or an upright tablet squashed
@@ -920,27 +933,32 @@ was margin alone — and scrolled for the last belts.
 
 Each step changes hands where the step above it stops fitting, which is
 measured rather than guessed. With a picture behind it and a game parked, the
-menu stands at 812 untouched, 677 after the first step, 618 after the second
-and 514 after the third, so the steps start at 815, 680 and 620. The old 780
-and 600 were a little too low at both ends: a tall phone at 800 lost 12px off
-the bottom, and a 610px window lost 14. Measured in that state it fits at
-390×664, 375×553, 360×640, 430×800 and 390×700, and at 767×540, 700×700,
-640×650, 600×620 and 560×560 in the band above the phones; a phone tall
-enough to need none of it, 412×915, gives nothing up.
+menu on a phone stands at 809 untouched and at 706 after the first step, at 677
+with the grounds closer, 650 with the smaller title, 629 without the line over it
+and 542 without the title and the headings; the gaps then take it to 522 and 476.
+So the steps start at 815, 720, 680, 650, 630, 585 and 522. Measured in that state it
+fits at 390×844, 402×681, 390×664, 375×553, 360×640 and 320×568, and at 673×720,
+700×700 and 560×700 in the band above the phones; without a game it fits at
+320×454 as well, which is the smallest iPhone with Safari's bars up. A phone
+tall enough to need none of it, 412×915, gives nothing up.
+
+Under 360px wide the way back to a game and the finished board take a row each.
+With both of them the foot is a short scroll away in some windows over 630px
+high. At 320×568 it fits.
 
 **On a laptop, two columns.** The same screen has the opposite trouble on a
-window that is wide but not tall: 780px of menu, or 857 with a picture behind
+window that is wide but not tall: 800px of menu, or 875 with a picture behind
 it and a game parked, in the ~650px a laptop leaves once the browser's own
 chrome is up — the last belts under the bottom of the window and the foot with
 them. The ladder could tighten it, but giving print up is the wrong trade when
 what is short is the height and what is going spare is the width. So from 48rem wide,
-and up to 54rem tall, the belt ladder stands beside the hero, the boards and
+and up to 55rem tall, the belt ladder stands beside the hero, the boards and
 the foot rather than under them — the move the play screen makes at the same
-width, for the same reason. 48rem is where it starts because that is the
-narrowest the belt rows read at their full height: at 42rem half of them wrap
-to a second line. 54rem is where it stops because that is the tallest the
-single column ever needs. Measured with a picture behind it and a game parked,
-it fits at 768×620, 1024×650, 1280×600, 1366×700 and 1440×760.
+width, for the same reason. The foot is level with the last belt. 48rem is where
+it starts because that is the narrowest the belt rows read at their full height:
+at 42rem half of them wrap to a second line. 55rem is where it stops because that
+is the tallest the single column ever needs. Measured with a picture behind it
+and a game parked, it fits at 768×620, 1024×650, 1280×600, 1366×700 and 1440×760.
 
 The top bar keeps its controls on any width: the puzzle's name is the part that
 gives way, trimming to an ellipsis before the ⋯ at the end can be pushed past
@@ -1166,9 +1184,10 @@ nobody stays on.
   moves behind Undo and the way back to before a mistake, the
   page helpers, the grammar of a sentence with a number or a list in it, the
   icons, the button for the theme, the rows of Settings, the list of unfinished
-  games and what is said of them, the new-version notice and the check for one,
-  the screen lock, the backgrounds and the fireworks for the browser, the
-  service worker, the page's head, the app icons and the build stamp for the
+  games and what is said of them, the foot of the main page with the way to the
+  other games, the new-version notice and the check for one, the screen lock,
+  the backgrounds and the fireworks for the browser, the service worker, the
+  page's head, the app icons and the build stamp for the
   build. How the buttons, tabs, panels, messages, rows and lists among them
   look is in `src/kit/parts.css`, and what is different about them in Kakuro is
   in one block of `src/style.css`, "the parts from the kit". Changed there and
